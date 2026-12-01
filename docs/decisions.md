@@ -529,3 +529,19 @@ returns only through an ask newer than its handled-until. The reasons:
   application (Azure Artifact Signing, SignPath for open source); until one is there, SmartScreen
   warns once per download; [`windows.md`](reference/windows.md#installer-and-releases) says how
   to get past it.
+- **A Windows release is `v<upstream's version>-windows.<n>`, and the program says the same**
+  (2026-12-01). The name tells which upstream release a bug report is about, and one string in
+  the tag, the installer's name, the program's properties and Windows' list of apps leaves
+  nothing to translate. `<n>` counts the tags, so a second build of one upstream version needs
+  no file. That semver ranks it below upstream's plain version costs nothing, as nothing compares
+  the two; build metadata, which would rank equal, is what the installer cannot tell apart. See
+  [`windows.md`](reference/windows.md#installer-and-releases).
+- **A Windows release holds an upstream release, not upstream's `main`** (2026-12-01). Named
+  after 0.8.1 it would otherwise carry half of the next version, and upstream's changelog could
+  not be read against it. The workflow refuses such a commit unless asked, and then the notes
+  name every commit of upstream's beyond the release.
+- **The Windows release is started by hand and published by the workflow** (2026-12-01). The
+  start is the decision, as merging the release PR is upstream; from there only a green build
+  tags, for upstream's reason. Without a signature, a checksum and an attestation of where the
+  installer was built are what a user can check; they do not quieten SmartScreen. See
+  [`releasing.md`](releasing.md#releasing-the-windows-edition).

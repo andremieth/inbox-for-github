@@ -53,7 +53,8 @@ upstream without the author's explicit yes for that action.
 Open the same branch as a pull request here as well and label it `downstream-patch`. When
 upstream merges its pull request, the change arrives with the next merge; where the two differ,
 upstream's version wins. The open and merged pull requests with that label are the list of what
-this repository carries ahead of upstream.
+this repository carries ahead of upstream, and a Windows release's notes print the merged ones.
+So take the label off a pull request once a merge has brought upstream's version of its change.
 
 ## Merging upstream
 
