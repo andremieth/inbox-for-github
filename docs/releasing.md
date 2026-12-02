@@ -14,11 +14,113 @@ settings. The `Shell` workflow has upstream's file name and this repository's co
 compiles the shell on macOS and on Windows for every pull request, where upstream's compiles it
 on macOS for the pull requests that touch it.
 
-There is no Windows release yet. A prerelease of the checkout: `npm run build:local:windows`
-builds the installer, installs it for the current user and starts the app (`-- --dry-run` only
-prints the version). It follows the version rule of `build:local` below and counts from
-upstream's last tag. The installer is unsigned, see
+A prerelease of the checkout: `npm run build:local:windows` builds the installer, installs it
+for the current user and starts the app (`-- --dry-run` only prints the version). It follows the
+version rule of `build:local` below and counts from upstream's last tag, never from a Windows
+release's. Upstream's `build:local` knows no such tags: on a Mac it would count from one in this
+repository. The installer is unsigned, see
 [`windows.md`](reference/windows.md#installer-and-releases).
+
+### Releasing the Windows edition
+
+The workflow `Windows release` (`.github/workflows/windows-release.yml`) is this repository's
+own. It is started by hand, as a rule once a release of upstream's is merged, and the start is
+the decision that upstream makes by merging its release PR:
+
+```sh
+gh workflow run windows-release.yml -R andremieth/inbox-for-github                 # a trial
+gh workflow run windows-release.yml -R andremieth/inbox-for-github -f publish=true # the release
+```
+
+1. **The plan** (`scripts/windows-release.mjs`, on `ubuntu-latest`) names the version and
+   refuses a commit that must not be released. The version files and upstream's tag
+   `v<version>` say which upstream release the commit holds; the release is
+   `<version>-windows.<n>`, with `<n>` one above the highest tag `v<version>-windows.<n>`, so
+   no file keeps the count. A release is cut from `main` alone, and only while `main` holds
+   nothing of upstream's that is newer than that tag: the workflow fetches upstream's `main` to
+   tell its commits from this repository's. `-f unreleased=true` releases such a commit all the
+   same, and the notes then list upstream's commits by name.
+2. **The notes** are `scripts/windows-release-notes.md`, the part for users that is the same
+   every time, with a list of what the build holds: upstream's release, its unreleased commits
+   if any, the merged pull requests labelled `downstream-patch`, and the `feat` and `fix`
+   commits of this repository since the Windows release before. The label has to be right for
+   that, see [`fork.md`](fork.md#a-change-needed-here-before-upstream-has-it).
+3. **The build** runs on `windows-latest`: Node from `.node-version`, Rust from
+   `rust-toolchain.toml`, `npm ci`, typecheck, lint and tests, then `tauri build --bundles nsis`
+   with `--locked`, the version as a config file and the path remaps of the local build. It
+   checks that the installer exists under Tauri's name for that version, which names x64 as
+   well, that the program and the installer carry the version, that the program holds no path
+   into a drive's `Users` folder or two folders deep, as bytes or as UTF-16, and that `dist/`
+   holds neither the runner's home, workspace or temporary folder nor any `C:\Users\` path. The
+   installer is kept as the artifact `installer` with its SHA-256 file, under the name
+   `Inbox-for-GitHub-<version>-x64-setup.exe`.
+4. **Only a green build of `main` publishes,** and only with `publish=true`. The last job checks
+   that the tag is free and that the installer still has its checksum, attests the build's
+   provenance (`actions/attest`: a signed statement, stored by GitHub, that this workflow built
+   this file from this commit) and creates the release with `gh release create`: the tag on the
+   commit that was built, the notes, the installer and its checksum. It is the only job that
+   may write, and it runs nothing from the repository. A failed build leaves no tag and no
+   release; so does a failed upload, since `gh` keeps the release a draft without a tag until
+   the files are attached and deletes the draft when that fails (read in its source, v2.101.0,
+   2026-12-01).
+
+**A trial** is every run without `publish=true`: the plan, the notes and the build run as for a
+release, nothing is attested, tagged or published. The run's summary shows the notes and the
+checksum, and the installer is an artifact for three days. Its version is
+`<version>-trial.<run>.<attempt>`, so no installer but a release's carries a release's version.
+A trial also runs on another branch (`--ref <branch>`), which is how a change to the workflow is
+tried before it is merged; GitHub offers that only once the file is on `main`.
+
+**The release is published at once, not as a draft.** GitHub creates a draft's tag only when
+the draft is published (read 2026-12-01 in release-please's `docs/manifest-releaser.md`, under
+`force-tag-creation`), so the tag would be made by a click and the count of `<n>` would not
+see a waiting draft. The trial is the look beforehand. A release that turns out wrong is not
+deleted or changed: the next run publishes `<n>` plus one.
+
+**When the last job fails:** before the release exists, "Re-run failed jobs" repeats it with
+the same version and the same installer, as long as the artifact is kept; a second attestation
+of the same file does no harm. Once the tag exists, a re-run stops at "Check that the tag is
+free", and the release is there. Two cases `gh` cannot tidy up, both read in its source: a job
+cancelled or a runner lost during the upload leaves a draft, which has no tag and is not
+public, to delete by hand; and a publishing call that GitHub carried out but answered with an
+error makes `gh` delete the release while its tag stays, so that the next run takes `<n>` plus
+one.
+
+**After upstream changes its pins:** Dependabot opens no version updates in this repository
+(none since it was forked, seen 2026-12-01), and upstream's merges move the pins of upstream's
+files only. Set the same pins in `shell.yml` and `windows-release.yml` then; `actions/attest`
+is used only here and is updated by hand.
+
+**Signing is not set up,** and the installer is unsigned. The step would go where the workflow
+marks it: after "Check the build" and before the checksum, since the checksum and the
+attestation have to be of the signed file. What SignPath, which signs open-source projects for
+free, would need (read 2026-12-01 in its
+[GitHub documentation](https://docs.signpath.io/trusted-build-systems/github), its
+[file format table](https://docs.signpath.io/artifact-configuration/reference) and the
+[Foundation's terms](https://signpath.org/terms)):
+
+- A file reaches SignPath as a workflow artifact: uploaded with `actions/upload-artifact`, then
+  handed over by its artifact id to `signpath/github-action-submit-signing-request`, which waits
+  and fetches the signed file. The action takes an API token, kept as a repository secret, the
+  organization id and the slugs of the project and its signing policy.
+- The format table lists no NSIS installer among the containers whose content can be signed in
+  one request, only a program file as a whole. So the program would be signed before it is
+  bundled (`tauri build --no-bundle`, the signing, then `tauri bundle --bundles nsis`) and the
+  installer in a second request. That order is concluded from the table, not stated there. The
+  uninstaller, which NSIS writes while bundling, stays unsigned: Tauri signs it only through a
+  sign command of its own (`tauri-bundler`, `nsis/mod.rs`).
+- For an open-source project, every job up to the signing request has to run on a GitHub-hosted
+  runner; the signing policy names the branches it accepts, and a re-run can be ruled out.
+- The Foundation's terms ask for an OSI-approved license without commercial dual licensing, a
+  "Code signing policy" on the project's home page that names the team's roles and holds a
+  privacy statement, multi-factor authentication for every team member on GitHub and SignPath,
+  and an approval by hand for each release's signing request. The certificate names SignPath
+  Foundation as the publisher.
+- The terms let a team sign its own source code only. A modified version of another project's
+  software may be signed when that project publishes signed builds itself, the fork is visibly
+  one, and its release branches rest on upstream branches that are usually signed. Upstream's
+  macOS app is signed ad hoc and not notarized, so whether this fork qualifies is the first
+  thing to ask SignPath before applying.
 
 ### Merging upstream
 
@@ -56,8 +158,15 @@ What needs a look in upstream's changes, as Windows keeps it apart:
 
 The version files, the manifest and the changelog come in from upstream as they are, its
 release commits included. After merging one of its releases, push its tag here as well
-(`git push origin v<version>`): the local build counts from it. That copies a tag upstream
-made; it tags nothing of this repository's own, which stays ruled out.
+(`git push origin v<version>`): the local build counts from it, and the Windows release is
+named after it. That copies a tag upstream made; it tags nothing of this repository's own,
+which only the `Windows release` workflow does.
+
+For a Windows release of an upstream version, merge that release itself when upstream's `main`
+has moved past it: `git merge v<version>` instead of `upstream/main`, then the release, then
+the rest of its `main` in a second merge. A `main` that holds newer commits of upstream's is
+released only with `unreleased=true`. Remove the label `downstream-patch` from the pull
+requests whose change the merge brought in upstream's version.
 
 ## Releasing
 

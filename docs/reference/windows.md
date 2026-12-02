@@ -239,9 +239,40 @@ Seen 2026-11-10 with `npm run build:local:windows`, as a prerelease version:
   the app the installer started as well. The build script's `execFileSync` returns with the
   installer.
 
+Where a build's version ends up, read 2026-12-01 in the source of the versions in use
+(`tauri-build` 2.7.4, `src/lib.rs`; `tauri-bundler` at the tag `tauri-cli-v2.12.4`,
+`nsis/mod.rs` and `nsis/installer.nsi`; `tauri-utils` 2.10.2, `config.rs`):
+
+- As text, with its prerelease part: in the installer's file name, in the product and file
+  version of the program and of the installer, and in the `DisplayVersion` of the uninstall
+  entry.
+- As Windows' four numbers, only major, minor and patch: a prerelease part has no place there,
+  and the fourth number is the build metadata (`+7`) when that is a number, else 0. Every build
+  of `0.8.1-…` is `0.8.1.0` there.
+- The installer compares its version with the installed `DisplayVersion` as semver and words
+  its page as an update, a reinstall or a downgrade; downgrades are allowed by default.
+- Where no WebView2 runtime is found, the installer downloads Microsoft's bootstrapper and runs
+  it, which is the default (`downloadBootstrapper`).
+- The application data is deleted only when the uninstaller's box for it is ticked, and never
+  when the uninstaller runs as part of an update.
+
+Seen 2026-12-01 with the release workflow's build step, run by hand as `0.8.1-windows.1`: the
+installer is `Inbox for GitHub_0.8.1-windows.1_x64-setup.exe`, the program and the installer
+carry that version as product and file version and `0.8.1.0` as numbers, and neither the
+program nor `dist/` holds the home folder or the checkout's path.
+
+So a release is `<upstream's version>-windows.<n>`, a prerelease in semver's terms. It ranks
+below upstream's plain version, which nothing compares it with: upstream builds no Windows app
+and the app has no updater. Within the Windows edition the order holds: `0.8.1-windows.1`,
+`0.8.1-windows.2`, the local `0.8.2-alpha.3`, `0.8.2-windows.1`. Build metadata instead
+(`0.8.1+2`) would put the count into the four numbers, but semver ignores it, so the installer
+would call every build of a version the same, and a `+` in a tag has to be escaped in every
+address.
+
 The installer is unsigned, so Windows SmartScreen warns on the first start of a download ("More
 info", then "Run anyway"). `npm run build:local:windows` builds and installs a prerelease of
-the checkout; releases are in [`releasing.md`](../releasing.md).
+the checkout; a release is built by the workflow `Windows release`, see
+[`releasing.md`](../releasing.md#releasing-the-windows-edition).
 
 ## Looking into the running window
 
@@ -303,5 +334,11 @@ What a person has to look at, and what no run has covered.
 - Quitting from the tray, and that the window comes back at its last size and place.
 - Uninstalling, and that the data stays.
 - The macOS app built from this tree: it compiles (see "The shell"), but nobody has started it.
-- A release: there is no workflow for a Windows release yet, only the local build
-  ([`releasing.md`](../releasing.md)).
+- A release: the workflow `Windows release` has not run
+  ([`releasing.md`](../releasing.md#releasing-the-windows-edition)). Its plan, its notes, its
+  build step and its check of the build were run by hand on a developer's machine (2026-12-01);
+  a runner, the attestation and the release itself were not. A trial run covers the runner.
+- Installing a release over an older one through the installer's pages: only the silent install
+  was seen. That the data stays then is read in the installer's script, not seen.
+- Windows 10: everything above was seen on Windows 11. The release notes name both; nobody has
+  run the app on Windows 10.

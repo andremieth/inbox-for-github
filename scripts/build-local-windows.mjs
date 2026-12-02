@@ -5,7 +5,9 @@
  *
  * The version follows the rule of `build-local.mjs`, which is repeated here and kept in step by
  * hand: the next patch after `package.json`, then `alpha.<commits since the last tag>`, e.g.
- * `0.4.1-alpha.2`; on a tagged commit without changes it stays the release's.
+ * `0.4.1-alpha.2`; on a tagged commit without changes it stays the release's. The tags counted
+ * from are upstream's: a Windows release (`v0.4.0-windows.1`) sits on a later commit of the
+ * same version, and counting from it would start the alphas over.
  *
  * Runs `npm ci` first when `package-lock.json` is newer than the installed packages, so the
  * build uses exactly the lock. Then it builds the NSIS installer and runs it silently (`/S`):
@@ -44,7 +46,7 @@ if (process.platform !== "win32" || process.arch !== "x64") fail("needs Windows 
 if (!onPath("cargo")) fail("cargo is not on the path. Install Rust with rustup (see docs/reference/windows.md).");
 
 const { version: released } = JSON.parse(readFileSync("package.json", "utf8"));
-const tag = run("git", ["describe", "--tags", "--abbrev=0", "--match", "v*"]);
+const tag = run("git", ["describe", "--tags", "--abbrev=0", "--match", "v*", "--exclude", "v*-windows.*"]);
 const ahead = Number(run("git", ["rev-list", "--count", `${tag}..HEAD`]));
 const dirty = run("git", ["status", "--porcelain"]) !== "";
 const sha = run("git", ["rev-parse", "--short", "HEAD"]) + (dirty ? ".dirty" : "");
