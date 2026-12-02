@@ -3,6 +3,9 @@ name: Shell
 # Compiles the Rust shell on the two platforms it runs on: macOS, which upstream builds, and
 # Windows, which this repository adds. `Checks` covers the web view on Linux and compiles no Rust,
 # so without this a change could break one platform's shell unseen from the other.
+#
+# The macOS job runs on an Intel runner and compiles for Apple silicon, which is what upstream
+# ships: jobs for GitHub's arm64 macOS runners went without a machine (docs/reference/windows.md).
 
 on:
   pull_request:
@@ -22,7 +25,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, windows-latest]
+        os: [macos-26-intel, windows-latest]
+        include:
+          - os: macos-26-intel
+            target: aarch64-apple-darwin
     permissions:
       contents: read # check out the repository
     defaults:
@@ -39,6 +45,9 @@ jobs:
       - name: Set up Rust
         run: rustup toolchain install
 
+      # Windows compiles for its host: without a target the flag is left out.
       - name: Compile the shell
         working-directory: src-tauri
-        run: cargo check --locked
+        env:
+          TARGET: ${{ matrix.target }}
+        run: cargo check --locked ${TARGET:+--target "$TARGET"}

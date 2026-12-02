@@ -160,6 +160,19 @@ on a macOS and a Windows runner. Its first run was the first time this tree was 
 macOS, and it passed (seen 2026-11-13). Running the macOS app built from here is under "Not
 verified yet".
 
+The macOS job runs on an Intel runner, `macos-26-intel`, and compiles for
+`aarch64-apple-darwin`: the target upstream ships, which `rust-toolchain.toml` installs on every
+host. It ran on `macos-latest`, an arm64 runner, until 2026-12-02. GitHub then had no such
+machine for it five times in 22 hours, and each job was cancelled after 15 minutes with "The job
+was not acquired by Runner of type hosted even after multiple attempts" (seen 2026-12-01 and
+2026-12-02). GitHub's maintainers call it a shortage of arm64 macOS hosts, name no date for a fix
+and say that re-running does not reliably help
+([actions/runner-images#15291](https://github.com/actions/runner-images/issues/15291), read
+2026-12-02). The Intel labels are free for public repositories as well
+([GitHub-hosted runners](https://docs.github.com/en/actions/reference/runners/github-hosted-runners),
+read 2026-12-02). The ruleset on `main` requires each job by its name, and the name holds the
+runner's label: a changed label needs the ruleset changed with it.
+
 - **Dependencies per system.** The EventKit crates are macOS-only; Windows adds the `tray-icon`
   feature of `tauri`, `tauri-plugin-single-instance` and `windows-sys`. Checked 2026-11-10 with
   `cargo tree --locked --target x86_64-pc-windows-msvc` and `--target aarch64-apple-darwin`: the
