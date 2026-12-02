@@ -10,9 +10,9 @@ The steps under "Releasing" are upstream's and describe its macOS build. They do
 this repository is a fork that follows upstream's versions. It never changes the version files,
 `.release-please-manifest.json` or `CHANGELOG.md`, upstream's tags are the version tags, and the
 `Release` workflow, which is upstream's file, is switched off in the repository's Actions
-settings. The `Shell` workflow has upstream's file name and this repository's content: it
-compiles the shell on macOS and on Windows for every pull request, where upstream's compiles it
-on macOS for the pull requests that touch it.
+settings. The `Shell` workflow is upstream's file as it is: it compiles the shell on macOS for
+the pull requests that touch it. `Shell (Windows)` (`shell-windows.yml`) is this repository's
+own and compiles it on Windows for every pull request.
 
 A prerelease of the checkout: `npm run build:local:windows` builds the installer, installs it
 for the current user and starts the app (`-- --dry-run` only prints the version). It follows the
@@ -88,8 +88,8 @@ one.
 
 **After upstream changes its pins:** Dependabot opens no version updates in this repository
 (none since it was forked, seen 2026-12-01), and upstream's merges move the pins of upstream's
-files only. Set the same pins in `shell.yml` and `windows-release.yml` then; `actions/attest`
-is used only here and is updated by hand.
+files only. Set the same pins in `shell-windows.yml` and `windows-release.yml` then;
+`actions/attest` is used only here and is updated by hand.
 
 **Signing is not set up,** and the installer is unsigned. The step would go where the workflow
 marks it: after "Check the build" and before the checksum, since the checksum and the
@@ -150,8 +150,8 @@ What needs a look in upstream's changes, as Windows keeps it apart:
 - A text upstream rewrote keeps its old Windows wording, and no test notices: compare the keys
   of `enWindows` and `deWindows` with upstream's new texts by hand (seen 2026-11-16 with
   `settings.intro.rules`).
-- `.github/workflows/shell.yml` conflicts whenever upstream changes its own; keep this
-  repository's version and take over what applies to it.
+- `.github/workflows/shell.yml` is upstream's and comes in as it is. What upstream changes in
+  its steps belongs in `shell-windows.yml` as well, where it applies to Windows.
 - A changed version of `tauri` in `src-tauri/Cargo.toml` needs the same version in the entry
   under `[target.'cfg(windows)'.dependencies]`, and `Cargo.lock` written once more by a
   `cargo check` without `--locked`.

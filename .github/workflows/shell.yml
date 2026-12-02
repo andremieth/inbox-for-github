@@ -1,13 +1,13 @@
 name: Shell
 
-# Compiles the Rust shell on the two platforms it runs on: macOS, which upstream builds, and
-# Windows, which this repository adds. `Checks` covers the web view on Linux and compiles no Rust,
-# so without this a change could break one platform's shell unseen from the other.
-
 on:
   pull_request:
     branches:
       - "**"
+    paths:
+      - "src-tauri/**"
+      - "rust-toolchain.toml"
+      - ".github/workflows/shell.yml"
 
 permissions: {}
 
@@ -16,18 +16,11 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  compile:
-    name: cargo check (${{ matrix.os }})
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [macos-latest, windows-latest]
+  check:
+    name: compile the shell on macOS
+    runs-on: macos-latest
     permissions:
       contents: read # check out the repository
-    defaults:
-      run:
-        shell: bash
 
     steps:
       - name: Checkout repo
@@ -35,10 +28,9 @@ jobs:
         with:
           persist-credentials: false
 
-      # rustup reads the version, the components and the targets from rust-toolchain.toml.
       - name: Set up Rust
         run: rustup toolchain install
 
-      - name: Compile the shell
+      - name: Check
         working-directory: src-tauri
         run: cargo check --locked

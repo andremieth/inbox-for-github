@@ -1,0 +1,41 @@
+name: Shell (Windows)
+
+# Compiles the Rust shell on Windows, which this repository adds, for every pull request. `Shell`
+# is upstream's file and compiles it on macOS for the pull requests that touch it; `Checks`
+# covers the web view on Linux and compiles no Rust.
+
+on:
+  pull_request:
+    branches:
+      - "**"
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  compile:
+    # The ruleset on main requires the job by this name.
+    name: cargo check (windows-latest)
+    runs-on: windows-latest
+    permissions:
+      contents: read # check out the repository
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # rustup reads the version, the components and the targets from rust-toolchain.toml.
+      - name: Set up Rust
+        run: rustup toolchain install
+
+      - name: Compile the shell
+        working-directory: src-tauri
+        run: cargo check --locked

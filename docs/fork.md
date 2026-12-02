@@ -77,9 +77,6 @@ the three days after it, and a merge then has conflicts to resolve by hand (twel
 2026-11-16, five of them the downstream patch that upstream had taken over in its own version).
 The building blocks are still only here; moving them upstream brings the list down to this:
 
-- `.github/workflows/shell.yml`: upstream's compiles the shell on macOS when a pull request
-  touches it; the one here compiles it on macOS and on Windows for every pull request, and the
-  ruleset on `main` requires both jobs.
 - `src-tauri/Cargo.toml` and `Cargo.lock`: the Windows dependencies, which upstream keeps out.
 - `rust-toolchain.toml`: the Windows target.
 - `package.json`: the script `build:local:windows`.

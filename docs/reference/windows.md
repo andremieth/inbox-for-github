@@ -155,10 +155,20 @@ What differs per system is in `src-tauri/src/platform/`: `mod.rs` names the item
 and `windows.rs` each define all of them, and only the host's file is compiled. The commands
 stay in `lib.rs` and call into it.
 
-Both files are compiled for every pull request: the workflow `Shell` runs `cargo check --locked`
-on a macOS and a Windows runner. Its first run was the first time this tree was compiled on
-macOS, and it passed (seen 2026-11-13). Running the macOS app built from here is under "Not
-verified yet".
+`windows.rs` is compiled for every pull request: the workflow `Shell (Windows)` runs
+`cargo check --locked` on a Windows runner, and the ruleset on `main` requires it. `macos.rs` is
+compiled by `Shell`, which is upstream's file: on a macOS runner, only for the pull requests
+that touch the shell, and as no condition for a merge. This tree was first compiled on macOS on
+2026-11-13, and it passed. Running the macOS app built from here is under "Not verified yet".
+
+Until 2026-12-02 one workflow compiled both for every pull request, and the ruleset required
+both jobs. GitHub then had no arm64 macOS machine for the job seven times within 24 hours, on
+three pull requests: each attempt was cancelled after 15 minutes with "The job was not acquired
+by Runner of type hosted even after multiple attempts", and a pull request waited for it
+whatever it changed (seen 2026-12-01 and 2026-12-02). GitHub's maintainers call it a shortage of
+arm64 macOS hosts, name no date for a fix and say that re-running does not reliably help
+([actions/runner-images#15291](https://github.com/actions/runner-images/issues/15291), read
+2026-12-02).
 
 - **Dependencies per system.** The EventKit crates are macOS-only; Windows adds the `tray-icon`
   feature of `tauri`, `tauri-plugin-single-instance` and `windows-sys`. Checked 2026-11-10 with
