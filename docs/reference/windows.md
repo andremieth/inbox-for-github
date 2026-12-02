@@ -261,6 +261,21 @@ installer is `Inbox for GitHub_0.8.1-windows.1_x64-setup.exe`, the program and t
 carry that version as product and file version and `0.8.1.0` as numbers, and neither the
 program nor `dist/` holds the home folder or the checkout's path.
 
+Seen 2026-12-02 with the workflow itself, as a trial and then as the release
+`v0.8.1-windows.1`: both runs passed in about ten minutes, and the build's check found no path
+of the runner, whose workspace is on `D:\a\`. The trial's installer carries `0.8.1-trial.1.1`
+as product and file version and no signature. The release has its tag on the commit that was
+built, the installer, the checksum file, and notes whose checksum equals the digest GitHub
+shows for the installer. One provenance attestation is stored for that digest and names this
+workflow on `main` and the run; it was read through the API, `gh attestation verify` was not
+run on a download.
+
+Seen the same day on Windows 11, with the trial's installer over an older local build: the page
+"Already Installed" offers "Uninstall before installing", which is preselected, and "Do not
+uninstall". After the first, the statuses, notes and settings were still there. The uninstall
+entry is in the current user's part of the registry, with `0.8.1-trial.1.1` as its
+`DisplayVersion`.
+
 So a release is `<upstream's version>-windows.<n>`, a prerelease in semver's terms. It ranks
 below upstream's plain version, which nothing compares it with: upstream builds no Windows app
 and the app has no updater. Within the Windows edition the order holds: `0.8.1-windows.1`,
@@ -334,11 +349,11 @@ What a person has to look at, and what no run has covered.
 - Quitting from the tray, and that the window comes back at its last size and place.
 - Uninstalling, and that the data stays.
 - The macOS app built from this tree: it compiles (see "The shell"), but nobody has started it.
-- A release: the workflow `Windows release` has not run
-  ([`releasing.md`](../releasing.md#releasing-the-windows-edition)). Its plan, its notes, its
-  build step and its check of the build were run by hand on a developer's machine (2026-12-01);
-  a runner, the attestation and the release itself were not. A trial run covers the runner.
-- Installing a release over an older one through the installer's pages: only the silent install
-  was seen. That the data stays then is read in the installer's script, not seen.
+- A release's download: what SmartScreen says on its first start, and `gh attestation verify`
+  on the downloaded file. The release notes describe both; the attestation itself was read
+  through the API (see "Installer and releases").
+- Installing over an older version with "Do not uninstall", and the uninstaller's own page with
+  its box for the application data: only the preselected choice was taken. That the data stays
+  with the other is read in the installer's script, not seen.
 - Windows 10: everything above was seen on Windows 11. The release notes name both; nobody has
   run the app on Windows 10.

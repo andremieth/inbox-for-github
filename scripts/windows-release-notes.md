@@ -5,7 +5,7 @@ Inbox for GitHub {{upstream}} for Windows, as an installer. The app is developed
 - **What you need:** Windows 10 or 11 on x64, and the [GitHub CLI](https://cli.github.com/), signed in with `gh auth login`. The app reads GitHub with the CLI's token and needs the scopes `repo`, `read:org` and `project`; when one is missing, it says so and shows the command that adds it (`gh auth refresh -s repo,read:org,project`).
 - **Install:** download `{{installer}}` below and run it. It installs for your account alone and asks for no administrator rights. If Microsoft's WebView2 runtime is missing, the installer downloads it.
 - **The SmartScreen warning:** the installer is not signed, so Windows SmartScreen stops its first start with a warning. Choose "More info", then "Run anyway"; check the download first, as described below.
-- **Updating:** the app does not update itself, so watch this repository's releases. A later release's installer replaces the installed app. Your statuses, notes and settings are stored apart from the program and stay, unless you tick the uninstaller's box that deletes the application data.
+- **Updating:** the app does not update itself, so watch this repository's releases. A later release's installer replaces the installed app: it offers to uninstall the older version first, which is fine to accept. Your statuses, notes and settings are stored apart from the program and stay either way, unless you tick the uninstaller's box that deletes the application data.
 
 Report what goes wrong only on Windows [here](https://github.com/{{repository}}/issues), everything else [upstream](https://github.com/{{upstreamRepository}}/issues).
 
