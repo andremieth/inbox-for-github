@@ -545,3 +545,10 @@ returns only through an ask newer than its handled-until. The reasons:
   tags, for upstream's reason. Without a signature, a checksum and an attestation of where the
   installer was built are what a user can check; they do not quieten SmartScreen. See
   [`releasing.md`](releasing.md#releasing-the-windows-edition).
+- **The macOS shell is compiled only where a pull request touches it, and no merge waits for
+  it** (2026-12-02). This repository ships no macOS app, and what goes upstream is compiled on
+  macOS by upstream's own check. Compiling it here for every pull request made each one wait for
+  GitHub's arm64 macOS runners, which had no machine for a day. So `Shell` is upstream's file
+  again, which also ends its merge conflicts, and the Windows compile, which a merge does wait
+  for, has a workflow of its own. A check with a path filter cannot be required: it never
+  reports on the other pull requests. See [`windows.md`](reference/windows.md#the-shell).
