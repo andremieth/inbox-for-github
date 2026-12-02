@@ -299,6 +299,36 @@ info", then "Run anyway"). `npm run build:local:windows` builds and installs a p
 the checkout; a release is built by the workflow `Windows release`, see
 [`releasing.md`](../releasing.md#releasing-the-windows-edition).
 
+A browser can refuse the download itself and offer no way to keep it. On a PC that an
+organization manages that is a policy: Edge's "Prevent bypassing of Microsoft Defender
+SmartScreen warnings about downloads" (`PreventSmartScreenPromptOverrideForFiles`), under which
+users "will be blocked from downloading unverified files", and Windows has its counterpart for
+the start of a downloaded program ("Warn and prevent bypass", `PreventOverrideForFilesInShell`;
+both read 2026-12-02 in Microsoft's
+[list of SmartScreen settings](https://learn.microsoft.com/en-us/windows/security/operating-system-security/virus-and-threat-protection/microsoft-defender-smartscreen/available-settings)).
+Reported for `v0.8.1-windows.1` from such PCs: the browser listed the installer with "Keep"
+greyed out.
+
+For that case a release carries the installer zipped as well since `v0.8.1-windows.2`:
+`Inbox-for-GitHub-<version>-x64-setup.zip`, with a checksum file of its own and the same
+attestation. Seen 2026-12-02 with that release and the trial before it: the zip holds exactly
+the installer, byte for byte; the release has the four files; its notes show both checksums,
+which equal the digests GitHub shows; and one provenance attestation names both files and is
+stored under each one's digest (read through the API).
+
+- Not verified: that a browser's check lets the zip through where it stops the installer. No
+  source read says how it treats a zip that holds an unknown program, and nobody has tried it
+  on such a PC yet.
+- Seen 2026-12-02 on Windows 11: a zip marked as downloaded (a `Zone.Identifier` stream with
+  `ZoneId=3`), unpacked through the Windows shell's zip folder, which is what Explorer opens a
+  zip with, leaves the installer with the same mark. SmartScreen therefore checks the unpacked
+  installer at its start as it does a downloaded one, and a policy that allows no override
+  there holds for it too.
+
+So the zip is another form of the same download, not a way around a policy. On a managed PC the
+dependable ways are the organization's approval of the file, for which the checksum and the
+attestation say what it is, or a signed installer.
+
 ## Looking into the running window
 
 WebView2 opens its DevTools protocol when the app is started with this variable set; the dev

@@ -148,9 +148,8 @@ jobs:
           printf '%s  %s\n' "$(sha256sum "$INSTALLER" | cut -d ' ' -f 1)" "$INSTALLER" > "$INSTALLER.sha256"
           cat "$INSTALLER.sha256" >> "$GITHUB_STEP_SUMMARY"
 
-      # The installer, zipped. A browser hands a .zip to the user where it stops an unsigned .exe
-      # at the download; the .zip holds the same installer and is not signed either, so what
-      # happens once it is unpacked and run is unchanged (docs/reference/windows.md).
+      # The installer once more, zipped, for a PC whose browser stops the .exe at the download.
+      # That it lets the .zip through there is not verified (docs/reference/windows.md).
       - name: Zip the installer and write its checksum
         run: |
           7z a -tzip "$ZIP" "$INSTALLER" > /dev/null
