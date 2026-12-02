@@ -545,6 +545,12 @@ returns only through an ask newer than its handled-until. The reasons:
   tags, for upstream's reason. Without a signature, a checksum and an attestation of where the
   installer was built are what a user can check; they do not quieten SmartScreen. See
   [`releasing.md`](releasing.md#releasing-the-windows-edition).
+- **A Windows release carries the installer zipped as well** (2026-12-02). A browser can refuse
+  the download of the unsigned installer without a way to keep it, which a PC that an
+  organization manages does by policy. The zip is the same installer in a format such a check
+  may treat differently; that it does is not verified. It is no way around a policy and is not
+  meant as one: unpacked, the installer is checked at its start like any download. See
+  [`windows.md`](reference/windows.md#installer-and-releases).
 - **The macOS shell is compiled only where a pull request touches it, and no merge waits for
   it** (2026-12-02). This repository ships no macOS app, and what goes upstream is compiled on
   macOS by upstream's own check. Compiling it here for every pull request made each one wait for

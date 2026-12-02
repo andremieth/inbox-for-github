@@ -52,13 +52,16 @@ gh workflow run windows-release.yml -R andremieth/inbox-for-github -f publish=tr
    well, that the program and the installer carry the version, that the program holds no path
    into a drive's `Users` folder or two folders deep, as bytes or as UTF-16, and that `dist/`
    holds neither the runner's home, workspace or temporary folder nor any `C:\Users\` path. The
-   installer is kept as the artifact `installer` with its SHA-256 file, under the name
-   `Inbox-for-GitHub-<version>-x64-setup.exe`.
+   installer is kept as the artifact `installer` under the name
+   `Inbox-for-GitHub-<version>-x64-setup.exe`, together with the same installer zipped
+   (`…-x64-setup.zip`, see [`windows.md`](reference/windows.md#installer-and-releases) for why)
+   and a SHA-256 file for each.
 4. **Only a green build of `main` publishes,** and only with `publish=true`. The last job checks
-   that the tag is free and that the installer still has its checksum, attests the build's
-   provenance (`actions/attest`: a signed statement, stored by GitHub, that this workflow built
-   this file from this commit) and creates the release with `gh release create`: the tag on the
-   commit that was built, the notes, the installer and its checksum. It is the only job that
+   that the tag is free and that the installer and the zip still have their checksums, attests
+   the provenance of both (`actions/attest`: a signed statement, stored by GitHub, that this
+   workflow built these files from this commit) and creates the release with
+   `gh release create`: the tag on the commit that was built, the notes, the installer, the zip
+   and the two checksum files. It is the only job that
    may write, and it runs nothing from the repository. A failed build leaves no tag and no
    release; so does a failed upload, since `gh` keeps the release a draft without a tag until
    the files are attached and deletes the draft when that fails (read in its source, v2.101.0,
@@ -92,8 +95,8 @@ files only. Set the same pins in `shell-windows.yml` and `windows-release.yml` t
 `actions/attest` is used only here and is updated by hand.
 
 **Signing is not set up,** and the installer is unsigned. The step would go where the workflow
-marks it: after "Check the build" and before the checksum, since the checksum and the
-attestation have to be of the signed file. What SignPath, which signs open-source projects for
+marks it: after "Check the build" and before the checksum and the zip, since the checksum, the
+zip and the attestation have to be of the signed file. What SignPath, which signs open-source projects for
 free, would need (read 2026-12-01 in its
 [GitHub documentation](https://docs.signpath.io/trusted-build-systems/github), its
 [file format table](https://docs.signpath.io/artifact-configuration/reference) and the
