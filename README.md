@@ -8,8 +8,8 @@
 > [here](https://github.com/andremieth/inbox-for-github/issues), everything else
 > [upstream](https://github.com/julian-wendt/inbox-for-github/issues). Installers for Windows
 > are on the [releases page](https://github.com/andremieth/inbox-for-github/releases), unsigned
-> and for x64; one follows an upstream release by hand, so the page can be behind upstream or
-> still empty. `npm run build:local:windows` builds and installs the checkout, see
+> and for x64; one follows an upstream release by hand, so the page can be behind upstream.
+> `npm run build:local:windows` builds and installs the checkout, see
 > [`windows.md`](docs/reference/windows.md). How the two repositories work together is in
 > [`fork.md`](docs/fork.md). The text below is upstream's and describes the macOS app.
 
