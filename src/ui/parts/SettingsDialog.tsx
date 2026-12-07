@@ -403,8 +403,15 @@ export function SettingsDialog({ settings, welcome, onSave, onClose, memberOrgs,
               <Field label={t("settings.botComments")} hint={t("settings.botCommentsHint")}>
                 <Choice options={BOT_COMMENTS} value={draft.botComments} label={(id) => t(`settings.botComments.${id}`)} onChange={(botComments) => change({ botComments })} />
               </Field>
-              <Field label={t("settings.openAt")} hint={t("settings.openAtHint")}>
-                <Choice options={OPEN_AT} value={draft.openAt} label={(id) => t(`settings.openAt.${id}`)} onChange={(openAt) => change({ openAt })} />
+              <Field label={t("detail.activities")}>
+                <div className="toggle-card">
+                  <Toggle isNew={isNew("newestFirst")} title={t("settings.newestFirst")} hint={t("settings.newestFirstHint")} checked={draft.newestFirst} onChange={(on) => change({ newestFirst: on })} />
+                  <fieldset className="toggle-card-part">
+                    <legend>{t("settings.openAt")}</legend>
+                    <Choice options={draft.newestFirst ? OPEN_AT.filter((o) => o !== "latest") : OPEN_AT} value={draft.newestFirst && draft.openAt === "latest" ? "top" : draft.openAt} label={(id) => t(`settings.openAt.${id}`)} onChange={(openAt) => change({ openAt })} />
+                    <p className="toggle-card-note">{t("settings.openAtHint")}</p>
+                  </fieldset>
+                </div>
               </Field>
               <Field label={t("settings.descriptionMode")} hint={t("settings.descriptionModeHint")}>
                 <Choice options={DESCRIPTION_MODES} value={draft.descriptionMode} label={(id) => t(`settings.descriptionMode.${id}`)} onChange={(descriptionMode) => change({ descriptionMode })} />
