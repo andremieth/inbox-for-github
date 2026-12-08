@@ -26,6 +26,10 @@
   --dialog-max-h: 86vh;
   --dialog-top: 12vh;
   --dialog-w: 560px;
+  /* The first start's page and the app icon on its greeting. */
+  --welcome-h: 560px;
+  --welcome-icon: 192px;
+  --welcome-glyph: 104px;
   --dialog-s-w: 340px;
   --calendar-day-w: 520px;
   --calendar-day-h: min(440px, 52vh);

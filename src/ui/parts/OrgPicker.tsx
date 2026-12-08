@@ -8,16 +8,18 @@ import { modifiersOf } from "../platform";
 /**
  * Picks the organizations to watch: the viewer's own organizations as switches, plus any other
  * organization added by its login (e.g. one the viewer contributes to without membership).
+ * Each row shows the login's first letter in a grey square instead of the logo, to keep the list calm.
  *
  * @param memberOrgs  The viewer's organizations; empty while they load.
  * @param hidden      Whether the token cannot list them (no `read:org`), so membership is unknown.
  * @param selected    Logins currently picked.
  * @param onChange    Called with the new list of picked logins.
+ * @param custom      Whether other organizations can be added by login; off on the first start.
  *
  * @example
  *   <OrgPicker memberOrgs={inbox.memberOrgs} selected={orgs} onChange={setOrgs} />
  */
-export function OrgPicker({ memberOrgs, hidden = false, selected, onChange }: { memberOrgs: Org[]; hidden?: boolean; selected: string[]; onChange: (orgs: string[]) => void }) {
+export function OrgPicker({ memberOrgs, hidden = false, selected, onChange, custom = true }: { memberOrgs: Org[]; hidden?: boolean; selected: string[]; onChange: (orgs: string[]) => void; custom?: boolean }) {
   const [extra, setExtra] = useState("");
   const isPicked = (login: string) => selected.some((s) => sameLogin(s, login));
   const toggle = (login: string, on: boolean) => onChange(on ? [...selected, login] : selected.filter((s) => !sameLogin(s, login)));
@@ -34,7 +36,7 @@ export function OrgPicker({ memberOrgs, hidden = false, selected, onChange }: { 
       {memberOrgs.map((org) => (
         <div key={org.login}>
           <label className="toggle-row">
-            <img className="avatar org-avatar" src={org.avatarUrl.startsWith("data:") ? org.avatarUrl : `${org.avatarUrl}${org.avatarUrl.includes("?") ? "&" : "?"}s=56`} width={28} height={28} alt="" />
+            <span className="org-avatar placeholder">{org.login.slice(0, 1).toUpperCase()}</span>
             <span>
               <strong>{org.name ?? org.login}</strong>
               {org.name && org.name !== org.login && <small>{org.login}</small>}
@@ -55,23 +57,25 @@ export function OrgPicker({ memberOrgs, hidden = false, selected, onChange }: { 
           </label>
         </div>
       ))}
-      <div className="org-add">
-        <input
-          value={extra}
-          onChange={(e) => setExtra(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && !modifiersOf(e).mod) {
-              e.preventDefault();
-              add();
-            }
-          }}
-          placeholder={t("orgs.addPlaceholder")}
-          spellCheck={false}
-        />
-        <button className="btn" onClick={add} disabled={!extra.trim()}>
-          <Plus size={14} /> {t("orgs.add")}
-        </button>
-      </div>
+      {custom && (
+        <div className="org-add">
+          <input
+            value={extra}
+            onChange={(e) => setExtra(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !modifiersOf(e).mod) {
+                e.preventDefault();
+                add();
+              }
+            }}
+            placeholder={t("orgs.addPlaceholder")}
+            spellCheck={false}
+          />
+          <button className="btn" onClick={add} disabled={!extra.trim()}>
+            <Plus size={14} /> {t("orgs.add")}
+          </button>
+        </div>
+      )}
       <small>{t("orgs.localOnly")}</small>
     </div>
   );

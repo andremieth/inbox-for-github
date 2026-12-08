@@ -36,6 +36,8 @@ import { Help } from "./ui/parts/Help";
 import type { StateWrite } from "./ui/parts/Reply";
 import { InboxList } from "./ui/parts/InboxList";
 import { SettingsDialog } from "./ui/parts/SettingsDialog";
+import { Welcome } from "./ui/parts/Welcome";
+import { pickerOwners } from "./ui/pickerOwners";
 import { Resizer } from "./ui/parts/Resizer";
 import { Sidebar } from "./ui/parts/Sidebar";
 import { Toast } from "./ui/parts/Toast";
@@ -460,7 +462,11 @@ export default function App() {
 
   const welcome = inbox.ready && inbox.settings.orgs.length === 0;
   // A full refresh, since a narrower token left private or organization items out.
-  const scopesAdded = () => void inbox.checkToken().then(() => inbox.refresh(true));
+  const tokenChanged = () => {
+    const checked = inbox.checkToken();
+    void checked.then(() => inbox.refresh(true));
+    return checked;
+  };
   const toggleTheme = () => {
     const dark = document.documentElement.dataset.theme === "dark" || (!document.documentElement.dataset.theme && matchMedia("(prefers-color-scheme: dark)").matches);
     void inbox.saveSettings({ ...inbox.settings, theme: dark ? "light" : "dark" });
@@ -1297,7 +1303,7 @@ export default function App() {
         myName={inbox.myName}
         myAvatar={inbox.myAvatar}
         missingScopes={inbox.missingScopes}
-        onScopesAdded={scopesAdded}
+        onTokenChanged={tokenChanged}
         calendarAccess={calendarAccess}
         loading={inbox.loading}
         fetchedAt={inbox.fetchedAt}
@@ -1576,16 +1582,29 @@ export default function App() {
           onClose={() => setDialog(null)}
         />
       )}
-      {(dialog === "settings" || welcome) && (
+      {welcome && (
+        <Welcome
+          owners={pickerOwners(inbox.me, inbox.memberOrgs)}
+          gh={inbox.ghState}
+          missing={inbox.missingScopes}
+          settings={inbox.settings}
+          onSave={(changes) => void inbox.updateSettings((current) => ({ ...current, ...changes }))}
+          onTokenChanged={tokenChanged}
+          onStart={(orgs) => {
+            seenSettings.markSeen(unseenSettings([]));
+            void inbox.updateSettings((current) => ({ ...current, orgs }));
+          }}
+        />
+      )}
+      {dialog === "settings" && !welcome && (
         <SettingsDialog
           settings={inbox.settings}
-          welcome={welcome}
           onSave={(s) => void inbox.updateSettings((current) => ({ ...current, ...s, notifyCollected: current.notifyCollected, notifyLastSummary: current.notifyLastSummary, notifyRangAt: current.notifyRangAt }))}
           onClose={() => setDialog(null)}
           boards={boards}
           memberOrgs={inbox.memberOrgs}
           missingScopes={inbox.missingScopes}
-          onScopesAdded={scopesAdded}
+          onTokenChanged={tokenChanged}
           me={inbox.me}
           usage={inbox.usage}
           attributes={attributes}

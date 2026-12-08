@@ -398,10 +398,158 @@
   overflow: hidden;
 }
 
-.dialog.settings.welcome {
-  grid-template-columns: minmax(0, 1fr);
+/* The first start covers the window; its steps share one height, so the buttons stay put. */
+.welcome-page {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: grid;
+  place-items: center;
+  background: var(--panel);
+}
+
+.welcome {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
   width: min(var(--dialog-w), calc(100vw - var(--dialog-margin)));
-  height: auto;
+  height: min(var(--welcome-h), calc(100vh - var(--dialog-margin)));
+}
+
+.welcome-step {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-height: 0;
+  padding-top: 48px;
+  overflow-y: auto;
+  text-align: center;
+}
+
+.welcome-step.hello {
+  justify-content: center;
+  padding-top: 0;
+}
+
+.welcome-icon {
+  flex: none;
+  width: var(--welcome-icon);
+  height: var(--welcome-icon);
+}
+
+.welcome-glyph {
+  display: grid;
+  flex: none;
+  width: var(--welcome-glyph);
+  height: var(--welcome-glyph);
+  place-items: center;
+  border-radius: 50%;
+  background: var(--control-fill);
+  color: var(--text-muted);
+}
+
+.welcome-prefs {
+  display: grid;
+  align-self: stretch;
+  gap: 12px;
+  text-align: left;
+}
+
+.welcome-step h2 {
+  margin: 20px 0 8px;
+  font-size: var(--fs-xl);
+  font-weight: 600;
+}
+
+.welcome-step.hello h2 {
+  font-size: var(--fs-2xl);
+}
+
+.welcome-step .dialog-intro {
+  margin: 0 0 24px;
+}
+
+.welcome-step > .field,
+.welcome-step > .welcome-code {
+  align-self: stretch;
+  text-align: left;
+}
+
+.welcome .dialog-actions {
+  padding-top: 16px;
+}
+
+.welcome .dialog-actions {
+  justify-content: center;
+}
+
+/* The page's buttons are larger than the app's, so a step's one decision stands out. */
+.welcome .dialog-actions .btn {
+  height: 40px;
+  padding: 0 20px;
+}
+
+.welcome-scopes {
+  display: grid;
+  gap: 4px;
+  margin: 0 0 16px;
+  padding: 0;
+  color: var(--text-muted);
+  list-style: none;
+}
+
+.welcome-code {
+  display: grid;
+  gap: 8px;
+  justify-items: center;
+  padding: 20px;
+  border-radius: var(--radius-m);
+  background: var(--track);
+  color: var(--text-muted);
+}
+
+.welcome-code code {
+  color: var(--text);
+  font-size: var(--fs-2xl);
+  font-weight: 600;
+}
+
+.welcome-terminal {
+  display: grid;
+  align-self: stretch;
+  gap: 8px;
+  justify-items: center;
+  margin-top: 24px;
+  color: var(--text-muted);
+  font-size: var(--fs-m);
+}
+
+.welcome-terminal .scope-command {
+  gap: 10px;
+  padding: 8px 12px;
+  border-radius: var(--radius-m);
+}
+
+.welcome-terminal .scope-command code {
+  font-size: var(--fs-s);
+}
+
+.welcome-terminal small {
+  font-size: var(--fs-s);
+}
+
+/* "or in the Terminal" between two hairlines, as a fork between the button and the command. */
+.welcome-or {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-self: stretch;
+}
+
+.welcome-or::before,
+.welcome-or::after {
+  flex: 1;
+  border-top: 1px solid var(--border);
+  content: "";
 }
 
 .settings-nav {
@@ -663,6 +811,7 @@
 
 .org-avatar.placeholder {
   display: grid;
+  flex: none;
   place-items: center;
   background: var(--track);
   color: var(--text-muted);

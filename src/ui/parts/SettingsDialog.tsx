@@ -11,8 +11,7 @@ import type { BotComments, Settings } from "../../store";
 import { agoInSentence } from "../labels";
 import { NOTIFY_REASONS, notifies } from "../attention";
 import { t, type Lang } from "../i18n";
-import { modifiersOf } from "../platform";
-import type { Theme } from "../theme";
+import { THEMES } from "../theme";
 import { useGutter } from "../useGutter";
 import { HOURS, MINUTES } from "../segments";
 import { clockOf, clockText } from "../snooze";
@@ -24,10 +23,9 @@ import { guessWorkStatus, WORK_STATUSES, type WorkStatus } from "../../workStatu
 import { combineAttributes, splitAttributes, type AttributeOption } from "../attributes";
 import { AttributeList } from "./AttributeList";
 import { DeliveryEditor } from "./DeliveryEditor";
-import { avatarUrl } from "../../demo/avatar";
-import { isDemo } from "../../demo/flag";
 import { OrbShuffle } from "./OrbShuffle";
 import { OrgPicker } from "./OrgPicker";
+import { pickerOwners } from "../pickerOwners";
 import { ScopeNotice } from "./ScopeNotice";
 import { OrgSelect } from "./OrgSelect";
 import { RepoFilterEditor } from "./RepoFilterEditor";
@@ -55,7 +53,6 @@ const LANGUAGES: { id: Lang; title: string }[] = [
   { id: "de", title: "Deutsch" },
 ];
 
-const THEMES: Theme[] = ["system", "light", "dark"];
 
 const RECENT_COMMENTS = [3, 8, 20, 0];
 const BOT_COMMENTS: BotComments[] = ["folded", "open", "hidden"];
@@ -75,9 +72,6 @@ const MOVES_UP = ["commits", "bots", "events"] as const satisfies (keyof MovesUp
 
 interface Props {
   settings: Settings;
-  /** True on first start: no close button, explanatory intro, an explicit start button. */
-  welcome: boolean;
-  /** Called with the settings after every change (and on the welcome's start button). */
   /** Saves the keys the viewer changed; the app puts them on top of its current settings. */
   onSave: (changes: Partial<Settings>) => void;
   onClose: () => void;
@@ -85,8 +79,8 @@ interface Props {
   memberOrgs: Org[];
   /** Required token scopes the token lacks; shown above the organizations with the way to add them. */
   missingScopes: Scope[];
-  /** Called after the missing scopes were added. */
-  onScopesAdded: () => void;
+  /** Called after a sign-in or added scopes, and to check `gh` again. */
+  onTokenChanged: () => unknown;
   /** Every attribute the Assigned to me table can show for the loaded items. */
   attributes: AttributeOption[];
   /** GitHub API usage, shown under General. */
@@ -101,11 +95,11 @@ interface Props {
   onResetStatuses: () => Promise<number>;
   /** Keys of the new settings (`NEW_SETTINGS`) the viewer has seen. */
   seenSettings: readonly string[];
-  /** Records new settings as seen: those of each section the viewer opens, and all on the welcome's start. */
+  /** Records new settings as seen: those of each section the viewer opens. */
   onSeen: (keys: readonly string[]) => void;
 }
 
-export function SettingsDialog({ settings, welcome, onSave, onClose, memberOrgs, missingScopes, onScopesAdded, me, usage, boards, attributes, statusCount, onResetStatuses, seenSettings, onSeen }: Props) {
+export function SettingsDialog({ settings, onSave, onClose, memberOrgs, missingScopes, onTokenChanged, me, usage, boards, attributes, statusCount, onResetStatuses, seenSettings, onSeen }: Props) {
   const [active, setActive] = useState<Section>("general");
   // Chips stay for the whole visit, so a section opened now still shows what was new in it.
   const [fresh] = useState(() => new Set<string>(unseenSettings(seenSettings)));
@@ -121,15 +115,15 @@ export function SettingsDialog({ settings, welcome, onSave, onClose, memberOrgs,
   const [draft, setDraft] = useState<Settings>(settings);
   const { orgs, theme, reopenOn, hiddenBoards, repoFilters, directOnly } = draft;
   const orgsHidden = missingScopes.includes("read:org");
-  const owners: Org[] = me && (memberOrgs.length > 0 || orgsHidden) ? [{ login: me, name: t("orgs.personal"), avatarUrl: isDemo() ? avatarUrl(me) : `https://github.com/${me}.png` }, ...memberOrgs] : memberOrgs;
+  const owners = pickerOwners(me, memberOrgs);
   const [chosenOrg, setRepoOrg] = useState<string | null>(null);
   const repoOrg = chosenOrg && orgs.includes(chosenOrg) ? chosenOrg : (orgs[0] ?? "");
 
-  // Settings apply as they change; without any organization nothing is saved, or the welcome would reopen.
+  // Settings apply as they change; without any organization nothing is saved, or the first start would reopen.
   const change = (patch: Partial<Settings>) => {
     const next = { ...draft, ...patch };
     setDraft(next);
-    if (!welcome && next.orgs.length > 0) onSave(patch);
+    if (next.orgs.length > 0) onSave(patch);
   };
   const setRepoFilter = (org: string, filter?: RepoFilter) => {
     const next = { ...repoFilters };
@@ -153,11 +147,6 @@ export function SettingsDialog({ settings, welcome, onSave, onClose, memberOrgs,
   const mappable = boards.filter((b) => b.values.length > 0 && !hiddenBoards.includes(b.id));
   const toggleBoard = (id: string, shown: boolean) =>
     change({ hiddenBoards: shown ? hiddenBoards.filter((b) => b !== id) : [...hiddenBoards, id] });
-  const start = () => {
-    if (orgs.length === 0) return;
-    onSeen(unseenSettings([]));
-    onSave({ ...draft, orgs: [...new Set(orgs)] });
-  };
 
   // A field unmounting fires no blur, so what is typed in it is saved before the dialog goes.
   const folder = useRef<HTMLInputElement>(null);
@@ -171,63 +160,43 @@ export function SettingsDialog({ settings, welcome, onSave, onClose, memberOrgs,
     closeRef.current = close;
   });
   useEffect(() => {
-    if (welcome) return;
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && closeRef.current();
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [welcome]);
+  }, []);
 
-  const section = welcome ? "orgs" : active;
+  const section = active;
 
   useEffect(() => {
-    if (!welcome) onSeen(unseenSettings(seenSettings, section));
-  }, [welcome, section, seenSettings, onSeen]);
+    onSeen(unseenSettings(seenSettings, section));
+  }, [section, seenSettings, onSeen]);
 
   return (
-    <div className="overlay" onMouseDown={welcome ? undefined : close}>
-      <motion.div
-        className={`dialog settings${welcome ? " welcome" : ""}`}
-        role="dialog"
-        aria-label={t("settings.title")}
-        {...DIALOG_MOTION}
-        onMouseDown={(e) => e.stopPropagation()}
-        onKeyDown={(e) => {
-          if (e.key === "Enter" && modifiersOf(e).mod && welcome) start();
-        }}
-      >
-        {!welcome && (
-          <nav className="settings-nav" aria-label={t("settings.sections")}>
-            <h2>{t("settings.title")}</h2>
-            {SECTIONS.map(({ id, icon: Icon }) => (
-              <button key={id} className={`nav-item${active === id ? " on" : ""}`} onClick={() => setActive(id)}>
-                <Icon size={16} strokeWidth={1.75} />
-                <span>{t(`settings.section.${id}`)}</span>
-                {unseenSettings(seenSettings, id).length > 0 && <NewChip />}
-              </button>
-            ))}
-          </nav>
-        )}
+    <div className="overlay" onMouseDown={close}>
+      <motion.div className="dialog settings" role="dialog" aria-label={t("settings.title")} {...DIALOG_MOTION} onMouseDown={(e) => e.stopPropagation()}>
+        <nav className="settings-nav" aria-label={t("settings.sections")}>
+          <h2>{t("settings.title")}</h2>
+          {SECTIONS.map(({ id, icon: Icon }) => (
+            <button key={id} className={`nav-item${active === id ? " on" : ""}`} onClick={() => setActive(id)}>
+              <Icon size={16} strokeWidth={1.75} />
+              <span>{t(`settings.section.${id}`)}</span>
+              {unseenSettings(seenSettings, id).length > 0 && <NewChip />}
+            </button>
+          ))}
+        </nav>
 
         <div className="settings-body" ref={body}>
-          {welcome && (
-            <>
-              <h2>{t("settings.welcome")}</h2>
-              <p className="dialog-intro">{t("settings.welcomeIntro")}</p>
-            </>
-          )}
-          {!welcome && (
-            <div className="settings-head">
-              <h3 className="settings-heading">{t(`settings.section.${section}`)}</h3>
-              <button className="icon-btn dialog-close" onClick={close} title={t("settings.closeHint")} aria-label={t("settings.close")}>
-                <X size={16} />
-              </button>
-            </div>
-          )}
-          {!welcome && section !== "untracked" && <p className="dialog-intro">{t(`settings.intro.${section}`)}</p>}
+          <div className="settings-head">
+            <h3 className="settings-heading">{t(`settings.section.${section}`)}</h3>
+            <button className="icon-btn dialog-close" onClick={close} title={t("settings.closeHint")} aria-label={t("settings.close")}>
+              <X size={16} />
+            </button>
+          </div>
+          {section !== "untracked" && <p className="dialog-intro">{t(`settings.intro.${section}`)}</p>}
 
-          {section === "orgs" && <ScopeNotice missing={missingScopes} onAdded={onScopesAdded} />}
+          {section === "orgs" && <ScopeNotice missing={missingScopes} onAdded={onTokenChanged} />}
           {section === "orgs" && <OrgPicker memberOrgs={owners} hidden={orgsHidden} selected={orgs} onChange={(next) => change({ orgs: next })} />}
-          {section === "orgs" && !welcome && orgs.length === 0 && (
+          {section === "orgs" && orgs.length === 0 && (
             <small className="settings-warning">{t("settings.noOrgWarning")}</small>
           )}
 
@@ -523,14 +492,6 @@ export function SettingsDialog({ settings, welcome, onSave, onClose, memberOrgs,
             </div>
           )}
         </div>
-
-        {welcome && (
-          <div className="dialog-actions">
-            <button className="btn primary" onClick={start}>
-              {t("settings.start")} <kbd>⌘↵</kbd>
-            </button>
-          </div>
-        )}
       </motion.div>
     </div>
   );
@@ -564,7 +525,7 @@ function Field({ label, hint, isNew = false, children }: { label?: string; hint?
  * @example
  *   <Choice options={THEMES} value={theme} label={(id) => t(`settings.theme.${id}`)} onChange={(theme) => change({ theme })} />
  */
-function Choice<T extends string | number>({ options, value, label, onChange }: { options: readonly T[]; value: T; label: (option: T) => string; onChange: (option: T) => void }) {
+export function Choice<T extends string | number>({ options, value, label, onChange }: { options: readonly T[]; value: T; label: (option: T) => string; onChange: (option: T) => void }) {
   return (
     <div className="segmented">
       {options.map((option) => (
@@ -583,7 +544,7 @@ function Choice<T extends string | number>({ options, value, label, onChange }: 
  * @example
  *   <Toggle title={t("settings.tabToButtons")} hint={t("settings.tabToButtonsHint")} checked={draft.tabToButtons} onChange={(on) => change({ tabToButtons: on })} />
  */
-function Toggle({ title, hint, checked, onChange, compact = false, isNew = false }: { title: string; hint?: string; checked: boolean; onChange: (on: boolean) => void; compact?: boolean; isNew?: boolean }) {
+export function Toggle({ title, hint, checked, onChange, compact = false, isNew = false }: { title: string; hint?: string; checked: boolean; onChange: (on: boolean) => void; compact?: boolean; isNew?: boolean }) {
   return (
     <label className={`toggle-row${compact ? " compact" : ""}`}>
       <span>
