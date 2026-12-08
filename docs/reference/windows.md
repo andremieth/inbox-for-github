@@ -97,9 +97,9 @@ writes them out with the key names of the text's language (`keys.windows.*`): "�
 "Ctrl+R", in German "Strg+R"; "⇧⌘R" reads "Ctrl+Shift+R"; "⌘-click" reads "Ctrl-click". Labels
 a component builds itself go through `tKey` and `tKeys`. No text exists twice for its shortcuts.
 
-Seventeen texts read differently on Windows: fifteen name the Mac, macOS, the Dock, the Terminal
-or a folder, and two texts of the help name the calendar: the event a plan keeps, and the key
-that plans at a time. Their Windows wording is
+Twenty texts read differently on Windows: eighteen name the Mac, macOS, the Dock, the Terminal,
+Homebrew or a folder, and two texts of the help name the calendar: the event a plan keeps, and
+the key that plans at a time. Their Windows wording is
 in `enWindows` and `deWindows` next to the dictionaries (`src/ui/locales/`); `t()` prefers it on
 Windows. The type `WindowsMessages` makes the German object carry exactly the English keys.
 Three tests in `i18n.test.tsx` run texts through `t()` on Windows: every text fails on a glyph
@@ -196,6 +196,15 @@ arm64 macOS hosts, name no date for a fix and say that re-running does not relia
 - **`gh`** is looked up on the PATH first, which a windowed app inherits on Windows, then in
   `%ProgramFiles%\GitHub CLI`, scoop's shims and chocolatey's `bin`. Seen 2026-11-10: the dev
   window got its token from the `gh` on the PATH.
+- **Sign-in and scopes.** Upstream's `gh_status` and `gh_auth_start` (since 0.9.0) start `gh`
+  through `platform::command` and `platform::gh_candidates()` here, like `gh_token`. What
+  `gh_auth_start` reads holds on Windows: started without a terminal, with no input and only
+  its error output read, `gh auth refresh -h github.com -s read:org` printed
+  `! One-time code (…) copied to clipboard` and
+  `Open this URL to continue in your web browser: https://github.com/login/device` and went on
+  waiting (seen 2026-12-08 with gh 2.101.0). The first start's page offers
+  `winget install --id GitHub.cli` where the Mac offers Homebrew; `winget show` knows the
+  package under that id (seen 2026-12-08).
 - **Home folder.** `~` at the start of the repository folder becomes the user's home folder,
   before `/` and before `\`, and the path comes back with one kind of separator (seen
   2026-11-10).
@@ -370,6 +379,11 @@ What a person has to look at, and what no run has covered.
 
 - The window itself: the native title bar, the opaque sidebar, and that no console window
   flashes up when the app starts `gh`.
+- The first start in the app (since 0.9.0): that the window is pinned to 720 × 640 and gets its
+  size back, and `gh`'s sign-in and added scopes through the shell. The shell's code compiles,
+  `gh` alone prints what it reads (see "The shell"), and the page was looked at in the demo;
+  nobody ran the flow in a window. Whether stopping a flow also ends the `gh` behind a scoop
+  shim is open as well.
 - The tray icon: how it looks at 16 px, the left click, and the menu in the app's language. Its
   window exists and `tray_labels` succeeds (2026-11-10); nobody has looked at it.
 - The overlay icon on a real taskbar: its size at 100 % and 150 % scaling, that

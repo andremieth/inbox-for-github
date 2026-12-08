@@ -153,6 +153,11 @@ What needs a look in upstream's changes, as Windows keeps it apart:
 - A text upstream rewrote keeps its old Windows wording, and no test notices: compare the keys
   of `enWindows` and `deWindows` with upstream's new texts by hand (seen 2026-11-16 with
   `settings.intro.rules`).
+- A shortcut a new component shows by its glyphs without `t()` (`<kbd>⌘↵</kbd>`) needs `tKey`,
+  and a Mac tool named in code instead of a text (`brew install gh`) its Windows counterpart;
+  the tests read the dictionaries only (seen 2026-12-08 with the first start's page).
+- New code in `src-tauri/src/lib.rs` that starts a program with `Command::new` or goes through
+  upstream's `GH_CANDIDATES` takes `platform::command` and `platform::gh_candidates()` here.
 - `.github/workflows/shell.yml` is upstream's and comes in as it is. What upstream changes in
   its steps belongs in `shell-windows.yml` as well, where it applies to Windows.
 - A changed version of `tauri` in `src-tauri/Cargo.toml` needs the same version in the entry

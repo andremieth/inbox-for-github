@@ -34,6 +34,12 @@ Die übrigen Abschnitte gelten auch dort, mit Strg für ⌘ und Alt für ⌃.
       Strg+Eingabe; AltGr+Q schreibt dort „@“ und löst nichts aus.
 - [ ] Hilfe, Menüs, Palette und Tooltips schreiben Strg, Alt und Umschalt (englisch Ctrl, Alt,
       Shift); nirgends steht ⌘, ⌃ oder ⇧, nirgends „Mac“ oder „Dock“.
+- [ ] Erster Start (Demo: `?first&platform=windows`): Der Hauptknopf jedes Schritts zeigt
+      Strg+Eingabe und reagiert darauf. Ohne `gh` (`&gh=missing`) steht dort
+      `winget install --id GitHub.cli`, über dem Befehl zum Anmelden „oder in einem Terminal“,
+      und der Hinweis zu Mitteilungen nennt Windows.
+- [ ] „Rechte ergänzen“ und „Bei GitHub anmelden“ in der App selbst: Der Code erscheint, der
+      Browser öffnet `github.com/login/device`, und dabei blitzt kein Konsolenfenster auf.
 - [ ] Die Einstellungen haben keinen Abschnitt „Kalender“; P bietet Tage, aber keine Tagesansicht.
 - [ ] „Logdatei zeigen“ öffnet `%LOCALAPPDATA%\inbox-for-github\logs` im Explorer.
 - [ ] Schließen (X oder Alt+F4) versteckt das Fenster, das Symbol im Infobereich bleibt. Ein
