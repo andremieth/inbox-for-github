@@ -82,12 +82,15 @@ Shortcuts are registered in `App.tsx` with `useHotkeys` (`src/ui/useHotkeys.ts`)
 lowercased; `mod+` is ⌘, `shift+` is added with ⌘ and for letters. Single-key shortcuts do not
 fire while typing in a field.
 
-Each shortcut is bound once for both platforms. On Windows `mod+` is Ctrl and `ctrl+` is Alt
-(`modifiersOf` in `src/ui/platform.ts`); a key or click check reads the modifiers through it,
-never `metaKey` or `ctrlKey` itself. Shortcuts are written in the macOS notation everywhere: in
-the code, in `MenuEntry.keys`, in the help's table and in the dictionaries. `t()` writes them
-out for Windows ("⌘R" as "Ctrl+R"); a label a component builds itself goes through `tKey` or
-`tKeys`. See [`windows.md`](../reference/windows.md).
+A key or click check reads the modifiers through `modifiersOf` (`src/ui/platform.ts`), never
+`metaKey` or `ctrlKey` itself: `mod` is ⌘ and `ctrl` is ⌃. The
+[Windows edition](https://github.com/andremieth/inbox-for-github), a fork, runs the same code
+with Ctrl as `mod` and Alt as `ctrl`, so a check written this way works there unchanged.
+
+Shortcuts are written in the macOS notation everywhere: in the code, in `MenuEntry.keys`, in the
+help's table and in the dictionaries. On Windows `t()` writes them out ("⌘R" as "Ctrl+R"); a
+label a component builds itself goes through `tKey` or `tKeys`. See
+[`windows.md`](../reference/windows.md).
 
 Tab in the main window follows the "Tab reaches buttons" setting (`tabToButtons`), off by
 default as in most Mac apps: Tab then does nothing there, in its text fields neither, so it never

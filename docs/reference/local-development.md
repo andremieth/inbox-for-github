@@ -112,6 +112,11 @@ show through the sidebar, and widens the sidebar and the list so names and title
 `docs/images/inbox-dark.png` is a capture of the real window instead: a build with `VITE_DEMO=1`
 (`npm run tauri build`), taken with ⇧⌘4 and Space, metadata removed.
 
+**First start.** `?first` in the address starts with no organization picked, so the welcome
+dialog opens; `?scopes=repo,project` plays a token without the others, `?gh=signed-out` a `gh`
+without login, `?gh=missing` no `gh` at all and `?memberless` a viewer in no organization. "Add permissions" and "Sign in with GitHub" then
+grant every scope after three seconds instead of calling `gh`.
+
 To show a new case, add it to `buildDemoWorld` (and `demoSeed` for follow-ups, filings and
 read marks); `src/demo/demo.test.ts` says which view each item must land in.
 

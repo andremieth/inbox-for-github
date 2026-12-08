@@ -7,9 +7,11 @@ mod calendar;
 mod platform;
 
 use std::fs::{self, OpenOptions};
-use std::io::Write;
+use std::io::{BufRead, BufReader, Write};
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
+use std::process::{Child, Stdio};
+use std::sync::{mpsc, Mutex};
+use std::thread::JoinHandle;
 use tauri::Manager;
 use tauri_plugin_notification::NotificationExt;
 use tauri_plugin_opener::OpenerExt;
@@ -33,6 +35,132 @@ fn gh_token() -> Result<String, String> {
         }
     }
     Err("GitHub CLI `gh` not found. Install it and run `gh auth login`.".into())
+}
+
+/// The scopes the app may ask `gh` to add; anything else from the web view is refused.
+const GH_SCOPES: [&str; 3] = ["repo", "read:org", "project"];
+/// The `gh auth` flow that waits for the viewer's approval on GitHub, and the reader of its remaining output.
+struct GhAuth {
+    child: Child,
+    rest: JoinHandle<String>,
+}
+static GH_AUTH: Mutex<Option<GhAuth>> = Mutex::new(None);
+/// What `gh_auth_wait` answers when a newer start replaced its flow.
+const GH_AUTH_REPLACED: &str = "replaced";
+/// How long `gh` may take to print its one-time code before the start gives up.
+const GH_CODE_WAIT: std::time::Duration = std::time::Duration::from_secs(30);
+
+/// Stops the waiting `gh auth` flow, so its approval can no longer store a token.
+fn stop_gh_auth() {
+    end_gh_auth(GH_AUTH.lock().ok().and_then(|mut slot| slot.take()));
+}
+
+fn end_gh_auth(flow: Option<GhAuth>) {
+    if let Some(mut old) = flow {
+        let _ = old.child.kill();
+        let _ = old.child.wait();
+    }
+}
+
+/// A started `gh auth` flow: its one-time code, and the id `gh_auth_wait` waits on.
+#[derive(serde::Serialize)]
+struct GhAuthStarted {
+    code: String,
+    id: u32,
+}
+
+/// The one-time code in a line of `gh`'s device flow: `! One-time code (ACCE-4DB5) copied to
+/// clipboard`, or `First copy your one-time code: ACCE-4DB5` when the clipboard is not reachable.
+fn device_code(line: &str) -> Option<String> {
+    let code = match line.split_once("code (") {
+        Some((_, rest)) => rest.split_once(')')?.0,
+        None => line.split_once("code: ")?.1,
+    };
+    Some(code.trim().to_string()).filter(|c| !c.is_empty())
+}
+
+/// Where `gh` stands: `"missing"` when it is not installed, `"signed-out"` when
+/// `gh auth token` fails, as `gh_token` would, `"ready"` otherwise.
+#[tauri::command]
+fn gh_status() -> &'static str {
+    match platform::gh_candidates().iter().find_map(|gh| platform::command(gh).args(["auth", "token"]).output().ok()) {
+        None => "missing",
+        Some(output) if !output.status.success() => "signed-out",
+        Some(_) => "ready",
+    }
+}
+
+/// Starts `gh auth refresh` for `scopes` in the background, or with `login` a first
+/// `gh auth login --web` that asks for them, and returns the one-time code the viewer enters at
+/// <https://github.com/login/device>; `gh` also copies it to the clipboard. Without a terminal
+/// `gh` neither prompts nor opens the browser, it only prints and waits (verified for the refresh
+/// with gh 2.106.1 on 2026-12-07). A flow still running is stopped, also one started meanwhile.
+///
+/// @example `invoke("gh_auth_start", { scopes: ["read:org"], login: false })` → `{ code: "ACCE-4DB5", id: 4711 }`
+#[tauri::command]
+async fn gh_auth_start(scopes: Vec<String>, login: bool) -> Result<GhAuthStarted, String> {
+    if scopes.is_empty() || scopes.iter().any(|s| !GH_SCOPES.contains(&s.as_str())) {
+        return Err("unknown scope".into());
+    }
+    tauri::async_runtime::spawn_blocking(move || {
+        stop_gh_auth();
+        let scopes = scopes.join(",");
+        let args: &[&str] = if login { &["auth", "login", "--web", "-h", "github.com", "-p", "https", "-s", &scopes] } else { &["auth", "refresh", "-h", "github.com", "-s", &scopes] };
+        let mut child = platform::gh_candidates()
+            .iter()
+            .find_map(|gh| platform::command(gh).args(args).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::piped()).spawn().ok())
+            .ok_or("GitHub CLI `gh` not found.")?;
+        let stderr = child.stderr.take().ok_or("no output")?;
+        let (found, code) = mpsc::channel();
+        // Draining to the end keeps the pipe open; `gh` fails on a closed one when it reports success.
+        let rest = std::thread::spawn(move || {
+            let mut seen = Vec::new();
+            for line in BufReader::new(stderr).lines().map_while(Result::ok) {
+                match device_code(&line) {
+                    Some(code) => drop(found.send(code)),
+                    None => seen.push(line),
+                }
+            }
+            seen.join("\n")
+        });
+        let pid = child.id();
+        let displaced = GH_AUTH.lock().map_err(|e| e.to_string())?.replace(GhAuth { child, rest });
+        end_gh_auth(displaced);
+        if let Ok(code) = code.recv_timeout(GH_CODE_WAIT) {
+            return Ok(GhAuthStarted { code, id: pid });
+        }
+        let Some(mut ended) = GH_AUTH.lock().map_err(|e| e.to_string())?.take_if(|r| r.child.id() == pid) else {
+            return Err(GH_AUTH_REPLACED.into());
+        };
+        let _ = ended.child.kill();
+        let _ = ended.child.wait();
+        let said = ended.rest.join().unwrap_or_default();
+        Err(if said.trim().is_empty() { "gh printed no one-time code".into() } else { said.trim().to_string() })
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// Waits until the flow `gh_auth_start` began under `id` has ended: Ok once the viewer approved and
+/// `gh` stored the new token, Err with `gh`'s last words when it failed or expired, and Err
+/// `GH_AUTH_REPLACED` when a newer start stopped it.
+#[tauri::command]
+async fn gh_auth_wait(id: u32) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        loop {
+            {
+                let mut slot = GH_AUTH.lock().map_err(|e| e.to_string())?;
+                let running = slot.as_mut().filter(|r| r.child.id() == id).ok_or(GH_AUTH_REPLACED)?;
+                if let Some(status) = running.child.try_wait().map_err(|e| e.to_string())? {
+                    let output = slot.take().map(|r| r.rest.join().unwrap_or_default()).unwrap_or_default();
+                    return if status.success() { Ok(()) } else { Err(output.lines().last().unwrap_or("gh failed").to_string()) };
+                }
+            }
+            std::thread::sleep(std::time::Duration::from_millis(500));
+        }
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 /// The only Orca commands the web view may run (`worktree set` for the display name, `repo add`
@@ -264,7 +392,7 @@ pub fn run() {
             calendar::calendar_remove,
             calendar::calendar_settings,
             calendar::calendar_status,
-            gh_token, log_write, log_reveal, orca, orca_activate, repo_checkouts, system_locale, tray_labels
+            gh_token, gh_status, gh_auth_start, gh_auth_wait, log_write, log_reveal, orca, orca_activate, repo_checkouts, system_locale, tray_labels
         ])
         .setup(|app| {
             // The web view picks the item; the window must come forward first, also when hidden.
@@ -284,9 +412,24 @@ pub fn run() {
         .build(tauri::generate_context!())
         .expect("error while building tauri application")
         .run(|_app, _event| {
+            if let tauri::RunEvent::Exit = _event {
+                stop_gh_auth();
+            }
             #[cfg(target_os = "macos")]
             if let tauri::RunEvent::Reopen { has_visible_windows: false, .. } = _event {
                 show_main_window(_app);
             }
         });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::device_code;
+
+    #[test]
+    fn reads_the_device_code_from_either_line() {
+        assert_eq!(device_code("! One-time code (ACCE-4DB5) copied to clipboard").as_deref(), Some("ACCE-4DB5"));
+        assert_eq!(device_code("! First copy your one-time code: ACCE-4DB5").as_deref(), Some("ACCE-4DB5"));
+        assert_eq!(device_code("Open this URL to continue in your web browser: https://github.com/login/device"), None);
+    }
 }

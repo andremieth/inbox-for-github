@@ -658,3 +658,19 @@ Die übrigen Abschnitte gelten auch dort, mit Strg für ⌘ und Alt für ⌃.
       Doppelpunkt; „Aktualisieren“ listet darunter die fünf Arten, in beiden Sprachen.
 - [ ] Optional Token-Hinweis: `gh auth refresh -r project` entfernt das Recht, nach ⌘R erscheint
       der Kasten in der Sidebar, der kopierte Befehl fügt es wieder hinzu.
+- [ ] „Rechte ergänzen“ zeigt einen Code und öffnet `github.com/login/device`; nach der
+      Bestätigung dort verschwindet der Kasten und die Inbox lädt neu.
+- [ ] Erster Start (Demo: `?first` in der Adresse): eine Seite über das ganze Fenster mit
+      App-Icon und „Willkommen bei Inbox for GitHub“; „Los geht's“ (auch ⌘↵) führt weiter.
+- [ ] Ohne `read:org` (`?first&scopes=repo,project`): danach „Rechte ergänzen“ mit Schlüssel im
+      Kreis; nach „Rechte ergänzen“ oder „Später“ kommt „Darstellung & Mitteilungen“.
+- [ ] Ohne Login (`?first&gh=signed-out`): „Bei GitHub anmelden“ mit Symbol im Kreis; nach
+      der Bestätigung kommt „Darstellung & Mitteilungen“. „Zurück“ führt zur Begrüßung.
+- [ ] „Darstellung & Mitteilungen“: Farbschema wechselt das Fenster sofort, Mitteilungen schaltet um;
+      „Weiter“ führt zu „Organisationen wählen“, „Zurück“ von dort wieder hierher.
+- [ ] Anmelden und Rechte zeigen unter „oder im Terminal“ den Befehl zum Kopieren; nach dem Befehl im
+      Terminal und zurück ins Fenster geht die Seite von selbst weiter.
+- [ ] Ohne `gh` (`?first&gh=missing`): `brew install gh` und „Erneut prüfen“.
+- [ ] „Zur Inbox“ ist aus, bis eine Organisation gewählt ist, und schließt die Seite.
+- [ ] Während der ersten Schritte ist das Fenster fest 720 × 640 und mittig; danach hat es seine
+      alte Größe zurück und lässt sich wieder ziehen.

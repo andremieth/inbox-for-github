@@ -36,6 +36,8 @@ import { Help } from "./ui/parts/Help";
 import type { StateWrite } from "./ui/parts/Reply";
 import { InboxList } from "./ui/parts/InboxList";
 import { SettingsDialog } from "./ui/parts/SettingsDialog";
+import { Welcome } from "./ui/parts/Welcome";
+import { pickerOwners } from "./ui/pickerOwners";
 import { Resizer } from "./ui/parts/Resizer";
 import { Sidebar } from "./ui/parts/Sidebar";
 import { Toast } from "./ui/parts/Toast";
@@ -233,7 +235,10 @@ export default function App() {
     if (view === "snoozed") return inRepos.filter(isWaiting);
     return inRepos.filter((c) => c.bucket === view);
   };
-  const unreadCounts = useMemo(() => ({ inbox: unreadInboxIds.size, assigned: unreadPlateIds.size }), [unreadInboxIds, unreadPlateIds]);
+  const unreadCounts = useMemo(
+    () => ({ inbox: inRepos.filter((c) => unreadInboxIds.has(c.item.id)).length, assigned: inRepos.filter((c) => unreadPlateIds.has(c.item.id)).length }),
+    [inRepos, unreadInboxIds, unreadPlateIds],
+  );
   // What the view's filters hide of the unread items its sidebar count announces; the views without a count hide nothing.
   const hiding = useMemo(() => {
     const ids = bucket === "inbox" ? unreadInboxIds : bucket === "assigned" ? unreadPlateIds : new Set<string>();
@@ -345,7 +350,9 @@ export default function App() {
         : entries.map((c) => c.item.id),
     [viewGroups, folded, entries],
   );
-  const selection = useSelection(ids, isBar);
+  /** Bars whose items are set aside: the parked bars of a table, the inbox's Done bar. */
+  const parked = (group: string) => (table ? !isActiveBar(group as PlateGroup) : group === DONE_GROUP);
+  const selection = useSelection(ids, isBar, (id) => isBar(id) && parked(id.slice(4)));
   /** Closing the pop-up lets go of a row reached by a click; one reached with the keyboard stays selected, as the cursor to move on from. */
   const closePopup = () => {
     setPopup(false);
@@ -456,6 +463,12 @@ export default function App() {
     void inbox.updateSettings((s) => ({ ...s, tableColumns: { ...s.tableColumns, [tableView]: { ...s.tableColumns[tableView], [key]: shown } } }));
 
   const welcome = inbox.ready && inbox.settings.orgs.length === 0;
+  // A full refresh, since a narrower token left private or organization items out.
+  const tokenChanged = () => {
+    const checked = inbox.checkToken();
+    void checked.then(() => inbox.refresh(true));
+    return checked;
+  };
   const toggleTheme = () => {
     const dark = document.documentElement.dataset.theme === "dark" || (!document.documentElement.dataset.theme && matchMedia("(prefers-color-scheme: dark)").matches);
     void inbox.saveSettings({ ...inbox.settings, theme: dark ? "light" : "dark" });
@@ -477,6 +490,7 @@ export default function App() {
     const previous = todayOf(inbox.settings);
     const at = new Date().toISOString();
     const next = on ? { ...unplan(previous, [c.item.id]), focusDay: localDay() } : withPin(previous, c.item.id, localDay(), at);
+    if (!on) leaveInbox(c);
     const steps = [todayStep([c.item.id], previous, next), logStep(c, on ? "plan-removed" : "plan", on ? undefined : localDay()), ...(on ? [...eventEnds([c]), unhandled(c)] : [handled(c, at), ...seenOnOpen(c), ...followUpEnds(c), ...eventMoves(c, localDay())]), ...extra];
     for (const s of steps) s.run();
     actions.announce(
@@ -508,6 +522,7 @@ export default function App() {
     const at = new Date().toISOString();
     const next = withPlan(previous, c.item.id, day, at);
     const events = day ? eventMoves(c, day) : eventEnds([c]);
+    if (day) leaveInbox(c);
     const steps = [todayStep([c.item.id], previous, next), logStep(c, day ? "plan" : "plan-removed", day ?? undefined), ...(day ? [handled(c, at), ...seenOnOpen(c), ...followUpEnds(c)] : [unhandled(c)]), ...events, ...extra];
     for (const s of steps) s.run();
     actions.announce(
@@ -802,7 +817,6 @@ export default function App() {
    */
   const moveOn = (id: string) => {
     if (!viewGroups) return;
-    const parked = (group: string) => (table ? !isActiveBar(group as PlateGroup) : group === DONE_GROUP);
     const open = viewGroups.filter((g) => !folded(g.group) && !parked(g.group)).flatMap((g) => g.entries.map((e) => e.item.id));
     const at = open.indexOf(id);
     if (at < 0) return;
@@ -812,6 +826,8 @@ export default function App() {
     }
     if (selection.selected === id) selection.select(open[at + 1] ?? open[at - 1] ?? null);
   };
+  /** P, T and F take an item out of the inbox; the selection steps on at once, since the item's handled time can land a render before its new status and pass it through the Done bar. */
+  const leaveInbox = (c: Classified) => bucket === "inbox" && moveOn(c.item.id);
   /**
    * A status chosen for an item. "Done" means more where it has more to end: an update is
    * ticked off with a fresh snapshot; an assignment of the table becomes
@@ -880,6 +896,7 @@ export default function App() {
   const followUp = (c: Classified, until: string, notify = false) => {
     if (c.item.closed) return actions.notify(t("closed.noStatus", { number: c.item.number }));
     if (followUpUnchanged(c, until, notify)) return;
+    leaveInbox(c);
     const steps = [...unplanStep([c]), statusStep(c, "snoozed", followUpExtra(c, until, notify)), handled(c), ...seenOnOpen(c)];
     for (const s of steps) s.run();
     actions.announce(
@@ -1288,6 +1305,7 @@ export default function App() {
         myName={inbox.myName}
         myAvatar={inbox.myAvatar}
         missingScopes={inbox.missingScopes}
+        onTokenChanged={tokenChanged}
         calendarAccess={calendarAccess}
         loading={inbox.loading}
         fetchedAt={inbox.fetchedAt}
@@ -1431,6 +1449,7 @@ export default function App() {
             botComments={inbox.settings.botComments}
             openAt={inbox.settings.openAt}
             descriptionMode={inbox.settings.descriptionMode}
+            newestFirst={inbox.settings.newestFirst}
             onReplied={replied}
             onStatus={(s) => current && applyStatus(current, s)}
             done={current ? doneIn(current) : "on"}
@@ -1468,6 +1487,7 @@ export default function App() {
                 botComments={inbox.settings.botComments}
                 openAt={inbox.settings.openAt}
                 descriptionMode={inbox.settings.descriptionMode}
+                newestFirst={inbox.settings.newestFirst}
                 onReplied={replied}
                 onStatus={(s) => current && applyStatus(current, s)}
                 done={current ? doneIn(current) : "on"}
@@ -1564,14 +1584,29 @@ export default function App() {
           onClose={() => setDialog(null)}
         />
       )}
-      {(dialog === "settings" || welcome) && (
+      {welcome && (
+        <Welcome
+          owners={pickerOwners(inbox.me, inbox.memberOrgs)}
+          gh={inbox.ghState}
+          missing={inbox.missingScopes}
+          settings={inbox.settings}
+          onSave={(changes) => void inbox.updateSettings((current) => ({ ...current, ...changes }))}
+          onTokenChanged={tokenChanged}
+          onStart={(orgs) => {
+            seenSettings.markSeen(unseenSettings([]));
+            void inbox.updateSettings((current) => ({ ...current, orgs }));
+          }}
+        />
+      )}
+      {dialog === "settings" && !welcome && (
         <SettingsDialog
           settings={inbox.settings}
-          welcome={welcome}
           onSave={(s) => void inbox.updateSettings((current) => ({ ...current, ...s, notifyCollected: current.notifyCollected, notifyLastSummary: current.notifyLastSummary, notifyRangAt: current.notifyRangAt }))}
           onClose={() => setDialog(null)}
           boards={boards}
           memberOrgs={inbox.memberOrgs}
+          missingScopes={inbox.missingScopes}
+          onTokenChanged={tokenChanged}
           me={inbox.me}
           usage={inbox.usage}
           attributes={attributes}
