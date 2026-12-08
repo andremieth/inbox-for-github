@@ -75,7 +75,9 @@ It was 49 on 2026-11-13 and 46 after the merge of 2026-11-16, 29 of them code. U
 most of these files all the time: 27 of them in the three days before the first count and 31 in
 the three days after it, and a merge then has conflicts to resolve by hand (twelve files on
 2026-11-16, five of them the downstream patch that upstream had taken over in its own version).
-The building blocks are still only here; moving them upstream brings the list down to this:
+After the merge of upstream's 0.9.0 on 2026-12-08 it is 44, and eight files had conflicts.
+Of the building blocks only the first is upstream, the modifier keys (`modifiersOf`, since
+0.9.0); moving the others there brings the list down to this:
 
 - `src-tauri/Cargo.toml` and `Cargo.lock`: the Windows dependencies, which upstream keeps out.
 - `rust-toolchain.toml`: the Windows target.

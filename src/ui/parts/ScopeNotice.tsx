@@ -1,22 +1,24 @@
-import { Copy, KeyRound } from "lucide-react";
-import { useState } from "react";
+import { KeyRound } from "lucide-react";
 import { REQUIRED_SCOPES, type Scope } from "../../github/client";
 import { t } from "../i18n";
+import { useDeviceFlow } from "../useDeviceFlow";
+import { CopyCommand } from "./CopyCommand";
+import { DeviceCode } from "./DeviceCode";
 
 /**
- * Notice for a token that lacks scopes the app needs: what is missing, what that costs, and the
- * `gh` command that adds them, with a copy button. Renders nothing when nothing is missing.
+ * Notice for a token that lacks scopes the app needs: what is missing and what that costs. Its
+ * button has `gh` add the scopes after the viewer's approval on GitHub (`useDeviceFlow`); the
+ * `gh` command to copy stays below as the way by hand. Renders nothing when nothing is missing.
+ *
+ * @param missing  The required scopes the token lacks.
+ * @param onAdded  Called after the scopes were added, to read the token again.
  *
  * @example
- *   <ScopeNotice missing={["project"]} />
+ *   <ScopeNotice missing={["project"]} onAdded={() => void inbox.checkToken()} />
  */
-export function ScopeNotice({ missing }: { missing: Scope[] }) {
-  const [copied, setCopied] = useState(false);
+export function ScopeNotice({ missing, onAdded }: { missing: Scope[]; onAdded: () => unknown }) {
+  const flow = useDeviceFlow(onAdded);
   if (missing.length === 0) return null;
-  const command = `gh auth refresh -s ${REQUIRED_SCOPES.join(",")}`;
-  const copy = () => {
-    void navigator.clipboard.writeText(command).then(() => setCopied(true));
-  };
   return (
     <div className="scope-notice" role="status">
       <strong>
@@ -29,12 +31,9 @@ export function ScopeNotice({ missing }: { missing: Scope[] }) {
           </li>
         ))}
       </ul>
+      <DeviceCode flow={flow} label={t("scopes.add")} onStart={() => void flow.start(missing)} />
       <small>{t("scopes.fix")}</small>
-      <button className="scope-command" onClick={copy} title={t("scopes.copy")}>
-        <code>{command}</code>
-        <Copy size={12} />
-      </button>
-      {copied && <small>{t("scopes.copied")}</small>}
+      <CopyCommand command={`gh auth refresh -s ${REQUIRED_SCOPES.join(",")}`} />
     </div>
   );
 }

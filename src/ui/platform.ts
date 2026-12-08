@@ -1,4 +1,4 @@
-/** The operating systems the app runs on; whatever differs between them (keys, window chrome, badge) branches on this. */
+/** The operating systems the app runs on: macOS, and Windows in the Windows edition, a fork that shares this code. Whatever differs between them branches on this. */
 export type Platform = "mac" | "windows";
 
 /**
@@ -14,7 +14,7 @@ export function platformOf(userAgent: string): Platform {
 
 /**
  * The platform this page runs on. A `platform=mac` or `platform=windows` in the address wins over
- * the web view's own answer, so the demo scripts can show either look from any machine.
+ * the web view's own answer, so either platform's behaviour can be shown from any machine.
  *
  * @param search  The address's query string; the page's own by default.
  *
@@ -36,7 +36,7 @@ let current: Platform | null = null;
  * would be fixed before a test can switch the platform with `setPlatform`.
  *
  * @example
- *   document.documentElement.dataset.platform = platform(); // "windows"
+ *   platform(); // "mac" in the macOS app
  */
 export function platform(): Platform {
   current ??= typeof window === "undefined" ? "mac" : detectPlatform();

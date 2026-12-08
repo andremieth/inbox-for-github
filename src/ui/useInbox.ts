@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ghToken } from "../github/token";
+import { ghStatus, ghToken, type GhState } from "../github/token";
 import { ASK_RULES_DEFAULT, classify, type Classified } from "../classify";
 import { lastBudget, missingScopes, pointsSpent, RateLimitError, tokenScopes, type Budget, type Scope } from "../github/client";
 import { addRequested, canDelta, covers, decodeScope, DELTA_OVERLAP_MS, encodeScope, findTransfers, livePending, mergeDelta, mergeReloaded, trackPending, transferCandidates, withPending, unseenReviews, widensClosed, withdrawReviews, withinClosedWindow, type Coverage, type PendingChange } from "../github/delta";
@@ -35,6 +35,10 @@ export interface Inbox {
   pausedUntil: Date | null;
   /** Required token scopes the current token lacks; empty when complete or unknown. */
   missingScopes: Scope[];
+  /** Reads where `gh` stands, the token's scopes and the viewer's organizations again, e.g. after a sign-in. */
+  checkToken: () => Promise<void>;
+  /** Whether `gh` is installed and logged in, as of the last `checkToken`; null before it. */
+  ghState: GhState | null;
   /** Organizations the viewer belongs to, for the settings; empty until the first fetch. */
   memberOrgs: Org[];
   fetchedAt: Date | null;
@@ -336,6 +340,68 @@ export function useInbox(): Inbox {
     })().catch((e) => setError(String(e)));
   }, []);
 
+  const checkScopes = useCallback(
+    (token: string, current: () => boolean = () => true) =>
+      tokenScopes(token).then(
+        (scopes) => {
+          if (!current()) return;
+          const absent = missingScopes(scopes);
+          lacking.current = scopes === null ? null : absent;
+          log.debug("token scopes", { known: scopes !== null, missing: absent.join(",") || "none" });
+          setMissing(absent);
+        },
+        () => undefined,
+      ),
+    [],
+  );
+
+  const [gh, setGh] = useState<GhState | null>(null);
+  /** Counts `checkToken` calls, so an older one that ends late does not undo a newer answer. */
+  const checks = useRef(0);
+  const readToken = useCallback(
+    async (state: GhState, check: number) => {
+      let token: string | null = null;
+      try {
+        if (state === "ready") {
+          token = await ghToken();
+          await checkScopes(token, () => check === checks.current);
+        }
+      } catch (e) {
+        log.debug("token check failed", { error: String(e) });
+      }
+      if (check !== checks.current) return;
+      // Only now, so the first start does not show the organizations before the scopes are known.
+      setGh(state);
+      if (!token) return;
+      try {
+        const viewer = await fetchViewer(token);
+        if (check !== checks.current) return;
+        setMe(viewer.login);
+        setMyName(viewer.name);
+        setMemberOrgs(viewer.orgs);
+      } catch (e) {
+        log.debug("viewer check failed", { error: String(e) });
+      }
+    },
+    [checkScopes],
+  );
+  const checkToken = useCallback(() => {
+    const check = ++checks.current;
+    return ghStatus().then(
+      (state) => readToken(state, check),
+      (e: unknown) => {
+        log.debug("gh status failed", { error: String(e) });
+        if (check === checks.current) setGh("missing");
+      },
+    );
+  }, [readToken]);
+
+  // Before any organization is picked `refresh` does not run, so the picker learns here what the token can see.
+  const unpicked = store !== null && settings.orgs.length === 0;
+  useEffect(() => {
+    if (unpicked) void checkToken();
+  }, [unpicked, checkToken]);
+
   const refresh = useCallback(async (full = false): Promise<boolean> => {
     if (!store || settings.orgs.length === 0) return false;
     running.current?.abort();
@@ -348,15 +414,7 @@ export function useInbox(): Inbox {
     const startedAt = Date.now();
     try {
       const token = await ghToken();
-      void tokenScopes(token).then(
-        (scopes) => {
-          const absent = missingScopes(scopes);
-          lacking.current = scopes === null ? null : absent;
-          log.debug("token scopes", { known: scopes !== null, missing: absent.join(",") || "none" });
-          setMissing(absent);
-        },
-        () => undefined,
-      );
+      void checkScopes(token);
       const viewer = await fetchViewer(token, signal);
       const want = wanted.current;
       const key = JSON.stringify([settings.orgs, viewer.login]);
@@ -430,7 +488,7 @@ export function useInbox(): Inbox {
         setLoading(false);
       }
     }
-  }, [store, settings.orgs, noteBudget, pause, carryOver]);
+  }, [store, settings.orgs, noteBudget, pause, carryOver, checkScopes]);
 
   const latestMarks = useRef(unreadMarks);
   useEffect(() => {
@@ -826,6 +884,8 @@ export function useInbox(): Inbox {
     myName,
     myAvatar,
     missingScopes: missing,
+    checkToken,
+    ghState: gh,
     pausedUntil: paused,
     usage,
     memberOrgs,

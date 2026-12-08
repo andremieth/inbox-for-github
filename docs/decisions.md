@@ -276,7 +276,8 @@ returns only through an ask newer than its handled-until. The reasons:
   keeps the time of the last visit; opening the item takes the mark back.
 - **The picked repositories narrow the counts next to the views; no other filter does,** and the
   list header shows no count (2026-10-26). With a repo picked, a count of 4 beside a list of 1
-  read as a bug; the dock badge still counts everything.
+  read as a bug; the dock badge still counts everything. The bold cue on a view follows the picked
+  repositories too (2026-12-07, #186): after "Mark all as read" a bold entry read as if it had failed.
 - **The unread dot travels to the control that hides it** (2026-11-13, #133). When the kind,
   sprint or ask filter hides unread items the sidebar counts, the options that would show them
   carry the dot, and so does the sprint button; a folded bar holding unread rows does too, except
@@ -440,6 +441,11 @@ returns only through an ask newer than its handled-until. The reasons:
   Apple's and Tauri's convention, not a rule; without a domain of our own, a made-up one like
   `app.inbox-for-github` would only look unique. The app is not in the App Store, so no
   registered ID is needed.
+
+- **Signing in goes through `gh`, not an OAuth app of our own.** The first start runs
+  `gh auth login` and `gh auth refresh` in the background and shows their one-time code, so the
+  app holds no client id, stores no token and keeps reading `gh auth token` as before. GitHub
+  asks the viewer to approve every new scope in the browser; no app can skip that step.
 
 ## Look
 

@@ -168,13 +168,12 @@ Measured 2026-11-11 from Node, where the status shows: a search page came back a
 10.9 s. In the app the same failures were logged 10.5 to 11 s after the request went out, and the
 sidebar read "Offline" on a working network.
 
-The timeout has a second face: a response with a 2xx status whose body no JSON parser takes. Seen
-2026-11-18 in WebView2, on the first full fetches that read every search to its end: two of
-three failed with `SyntaxError: Unexpected end of JSON input`, which only the parsing of such a
-body can throw there. One came 0.2 s after another search of the same fetch had run into the 502,
-the other while requests of 5.9, 8.1 and 9.8 s were out. The failing request left no log line at
-the time, so its own duration and the length of its body are not measured; `graphql` logs both
-since (`bytes`, `failed`).
+The timeout has a second face: status 200 with an empty body, which no JSON parser takes
+(`SyntaxError: Unexpected end of JSON input`). Measured 2026-11-19 in WebView2: a search page of
+50 came back after 11.1 s with status 200 and 0 bytes; asked again at 25 it answered, and the
+full fetch went through. The day before, when `graphql` still let that error through and did not
+log such a request, two of the first four full fetches that read every search to its end failed
+with it, one of them 0.2 s after another search of the same fetch had run into the 502.
 
 The search page is what runs into it. In an organization whose pull requests carry many reviews
 and threads, a page of 50 took 7 to 11 s, a page of 25 4 to 8 s and a page of 10 2 to 3 s, and
@@ -195,8 +194,25 @@ over a dropped page of 50 and the page of 25 after it, where a page of 25 alone 
 
 ## Token scopes
 
-`REQUIRED_SCOPES`: `repo`, `read:org`, `project`. A missing one shows a notice with the command
-`gh auth refresh -s repo,read:org,project`.
+`REQUIRED_SCOPES`: `repo`, `read:org`, `project`. A missing one shows a notice, in the sidebar
+and above the organizations in the settings. Its button runs
+`gh auth refresh -h github.com -s <missing>` in the background (`gh_auth_start`,
+`gh_auth_wait`); the command to copy stays below it. The app checks the token as soon as no
+organization is picked, since `refresh` does not run then.
+
+The first start covers the window: a greeting, then sign in, add missing scopes (or skip), set theme
+and notifications, pick the organizations (`Welcome.tsx`, steps from `welcomeStep`). `gh_status` says whether `gh` is installed and logged in to github.com; while it
+is logged out, the sign-in runs `gh auth login --web -h github.com -p https -s <all three>` the
+same way. Whether `gh auth login` without a terminal prints the same two lines as the refresh
+is not verified yet; `device_code` also reads gh's other wording,
+`First copy your one-time code: XXXX-XXXX`.
+
+Without a terminal, `gh auth refresh` neither prompts nor opens the browser: it prints
+`! One-time code (XXXX-XXXX) copied to clipboard` and the URL `https://github.com/login/device`
+to stderr, then waits until the viewer approves there (gh 2.106.1, tried 2026-12-07 with stdin
+from `/dev/null`). GitHub asks every new scope of the viewer; no app can add one on its own.
+Without `read:org`, `viewer.organizations` leaves out the viewer's organizations, so the
+picker cannot tell membership.
 
 ## Writes
 
